@@ -24,7 +24,10 @@
 7. **Official Reports (`src/report.py`):** Exports both **CSV** work orders and formatted **PDF** inspection reports with embedded annotated and Grad-CAM images.
 8. **REST API (`api.py`):** Interactive Swagger UI (`/docs`) exposing `/api/v1/health`, `/api/v1/analyze`, and `/api/v1/inspections`.
 
-Full project specifications, syllabus mapping, and evaluation checklists are in [`docs/RoadWatch_Project_Plan.md`](docs/RoadWatch_Project_Plan.md).
+Full project specifications, architecture diagrams, syllabus mapping, and evaluation checklists are in:
+- [PROJECT_OVERVIEW.md](PROJECT_OVERVIEW.md) — **Master Project Overview & Living Tracker** (in-depth math, codebase inventory, execution guide, viva prep, and changelog).
+- [docs/RoadWatch_Project_Plan.md](docs/RoadWatch_Project_Plan.md) — Original VTU 1BCP308 Course Plan.
+- [docs/RoadWatch_Comprehensive_Presentation.pptx](docs/RoadWatch_Comprehensive_Presentation.pptx) — 12-Slide Widescreen Review & Exhibition Presentation Deck.
 
 ---
 
