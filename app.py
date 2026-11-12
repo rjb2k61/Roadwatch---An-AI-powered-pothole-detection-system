@@ -41,6 +41,7 @@ from src.report import (
     generate_pdf_report,
 )
 from src.severity import HIGH_THRESHOLD, LOW_THRESHOLD
+from src.ui_theme import inject_evadus_theme, render_evadus_hero, render_hud_sla_card
 from src.urgency import estimate_repair_area_and_cost, get_urgency_tier
 
 
@@ -205,16 +206,15 @@ def render_single_inspection(
     k5.metric("Est. Patch Cost", f"₹{est_cost:,.0f}", f"~{est_sqm:.2f} m²")
     k6.metric("CPU Inference Time", f"{res.inference_time_ms:.0f} ms")
 
-    # Actionable Engineering Urgency Banner
-    st.markdown(
-        f"""
-        <div style="padding:12px 16px; border-radius:8px; border-left:6px solid {badge_hex}; background-color:rgba(128,128,128,0.08); margin-bottom:14px;">
-            <b>🛠️ Municipal Maintenance SLA Tier:</b> <span style="color:{badge_hex}; font-weight:700;">{tier_label}</span><br>
-            <b>Recommended Civil Action:</b> {rec_action}
-            {f'<br><small>🔒 Privacy Redaction Active: {faces_blurred} face(s) and {plates_blurred} plate region(s) blurred.</small>' if privacy_blur else ''}
-        </div>
-        """,
-        unsafe_allow_html=True,
+    # Actionable Engineering Urgency HUD Console
+    render_hud_sla_card(
+        severity=summary.overall_severity,
+        priority_score=summary.priority_score,
+        tier_label=tier_label,
+        rec_action=rec_action,
+        privacy_blur=privacy_blur,
+        faces_blurred=faces_blurred,
+        plates_blurred=plates_blurred,
     )
 
     # Visual Panels
@@ -315,11 +315,8 @@ def render_single_inspection(
 
 
 def main():
-    st.title("🛣️ RoadWatch: Deep Learning Pothole Detection & Municipal Prioritization")
-    st.markdown(
-        "**Turn any road photo or video into an instant, explainable engineering report — "
-        "combining Stage A MobileNetV2 + Grad-CAM, Stage B YOLOv8 localization, and Stage C Severity & Priority Scoring.**"
-    )
+    inject_evadus_theme()
+    render_evadus_hero()
 
     (
         conf_thresh,
@@ -332,11 +329,11 @@ def main():
 
     tabs = st.tabs(
         [
-            "📷 Single Road Inspection",
-            "🗂️ Batch Ward Inspector",
-            "🎥 Video Frame Analysis",
-            "🗺️ City Map & History DB",
-            "📊 Model Evaluation & Error Analysis",
+            "[ 01_ROAD_INSPECTOR ]",
+            "[ 02_BATCH_WARD_SURVEY ]",
+            "[ 03_VIDEO_FRAME_SCAN ]",
+            "[ 04_CITY_MAP_HISTORY ]",
+            "[ 05_MODEL_BENCHMARKS ]",
         ]
     )
 

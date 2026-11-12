@@ -1,0 +1,1002 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ROADWATCH // AI-Powered Pothole Detection &amp; Severity Console</title>
+  <style>
+    :root {
+      --bg: #0a0a0a;
+      --green: #00ff00;
+      --green-dim: rgba(0, 255, 0, 0.7);
+      --green-border: rgba(0, 255, 0, 0.3);
+      --green-card: rgba(10, 25, 10, 0.82);
+      --purple: #a020f0;
+      --purple-hot: #ce53ff;
+      --crimson: #ff2f3f;
+      --crimson-bg: #100a0b;
+      --amber: #ffbd2e;
+      --cyan: #00f5ff;
+      --text: #e2f5e2;
+      --muted: #94a894;
+      --mono: 'Courier New', Courier, monospace;
+      --display: Impact, 'Arial Black', sans-serif;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; }
+
+    body {
+      background-color: var(--bg);
+      color: var(--text);
+      font-family: var(--mono);
+      line-height: 1.55;
+      overflow-x: hidden;
+    }
+
+    /* Interactive Constellation Background */
+    #constellation {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      z-index: 0;
+      pointer-events: none;
+      opacity: 0.72;
+    }
+
+    /* Subtle CRT scanline overlay */
+    .scanlines {
+      position: fixed;
+      inset: 0;
+      z-index: 1;
+      pointer-events: none;
+      background: repeating-linear-gradient(
+        0deg,
+        rgba(0, 255, 0, 0.014) 0px,
+        rgba(0, 255, 0, 0.014) 1px,
+        transparent 1px,
+        transparent 3px
+      );
+    }
+
+    .container {
+      position: relative;
+      z-index: 2;
+      max-width: 1260px;
+      margin: 0 auto;
+      padding: 0 22px;
+    }
+
+    /* Floating Pill Header */
+    .header {
+      position: fixed;
+      top: 16px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: min(1120px, calc(100% - 28px));
+      z-index: 1000;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 11px 22px;
+      background: rgba(10, 25, 10, 0.58);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      border: 1px solid var(--green-border);
+      border-radius: 8px;
+      box-shadow: 0 0 25px rgba(0, 255, 0, 0.15), inset 0 0 10px rgba(0, 0, 0, 0.55);
+      transition: transform 0.25s ease, opacity 0.25s ease;
+    }
+    .header.scrolled {
+      transform: translateX(-50%) scale(0.95);
+      background: rgba(10, 12, 10, 0.82);
+    }
+    .brand-icon {
+      color: var(--green);
+      font-weight: 700;
+      font-size: 15px;
+      letter-spacing: 1px;
+      text-decoration: none;
+    }
+    .nav-links {
+      display: flex;
+      gap: 18px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+    .nav-link {
+      color: var(--green-dim);
+      text-decoration: none;
+      font-size: 13.5px;
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+      transition: color 0.2s ease, text-shadow 0.2s ease;
+    }
+    .nav-link::before { content: "[ "; opacity: 0.65; }
+    .nav-link::after { content: " ]"; opacity: 0.65; }
+    .nav-link:hover {
+      color: var(--green);
+      text-shadow: 0 0 8px rgba(0, 255, 0, 0.6);
+    }
+    .nav-link.crimson { color: #ff5c69; }
+    .nav-link.crimson:hover {
+      color: var(--crimson);
+      text-shadow: 0 0 8px rgba(255, 47, 63, 0.6);
+    }
+    .nav-auth-btn {
+      padding: 7px 14px;
+      border: 1px solid rgba(0, 255, 0, 0.42);
+      border-radius: 4px;
+      color: var(--green);
+      text-decoration: none;
+      font-size: 13px;
+      background: rgba(0, 255, 0, 0.05);
+      transition: all 0.2s ease;
+    }
+    .nav-auth-btn:hover {
+      border-color: var(--green);
+      box-shadow: 0 0 16px rgba(0, 255, 0, 0.35);
+      color: #fff;
+    }
+
+    /* Hero Section */
+    .hero {
+      min-height: 92vh;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      text-align: center;
+      padding: 115px 0 60px 0;
+    }
+    .hero-block-logo {
+      font-family: var(--display);
+      font-size: clamp(3.2rem, 9vw, 6.8rem);
+      font-weight: 900;
+      letter-spacing: 10px;
+      line-height: 1.0;
+      text-transform: uppercase;
+      background: linear-gradient(90deg, #00f5ff 0%, #31b0ff 48%, #5472ff 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      filter:
+        drop-shadow(4px 4px 0px rgba(0, 255, 0, 0.32))
+        drop-shadow(-2px -2px 0px rgba(0, 245, 255, 0.35));
+      margin-bottom: 18px;
+      user-select: none;
+    }
+    .hacker-subtitle {
+      font-size: clamp(0.95rem, 1.5vw, 1.18rem);
+      color: #d8ead8;
+      max-width: 760px;
+      margin-bottom: 30px;
+    }
+    .cursor {
+      color: var(--green);
+      font-weight: bold;
+      animation: blink 1s infinite;
+    }
+    @keyframes blink { 0%, 49% { opacity: 1; } 50%, 100% { opacity: 0; } }
+
+    .hero-buttons {
+      display: flex;
+      gap: 16px;
+      flex-wrap: wrap;
+      justify-content: center;
+      margin-bottom: 18px;
+    }
+    .hacker-cta-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      padding: 13px 26px;
+      background: rgba(10, 25, 10, 0.72);
+      border: 1px solid rgba(0, 255, 0, 0.45);
+      border-radius: 5px;
+      color: var(--green);
+      font-family: var(--mono);
+      font-size: 0.95rem;
+      font-weight: 700;
+      cursor: pointer;
+      text-decoration: none;
+      transition: all 0.2s ease;
+    }
+    .hacker-cta-btn:hover {
+      border-color: var(--green);
+      color: #fff;
+      box-shadow: 0 0 22px rgba(0, 255, 0, 0.28);
+      transform: translateY(-2px);
+    }
+    .hacker-cta-btn.primary {
+      background: rgba(0, 255, 0, 0.11);
+      border-color: var(--green);
+    }
+
+    .terms-row {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 0.88rem;
+      color: #b4c8b4;
+      margin-bottom: 46px;
+      cursor: pointer;
+    }
+    .terms-row input[type="checkbox"] {
+      accent-color: var(--green);
+      width: 16px;
+      height: 16px;
+      cursor: pointer;
+    }
+    .terms-row span.hl {
+      color: var(--green);
+      text-decoration: underline;
+    }
+
+    /* 3-Card News / Metric Ticker */
+    .news-headlines {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 20px;
+      width: 100%;
+    }
+    @media (max-width: 960px) {
+      .news-headlines { grid-template-columns: 1fr; }
+    }
+    .ticker-card {
+      position: relative;
+      background: var(--green-card);
+      border: 1px solid var(--green-border);
+      border-radius: 10px;
+      padding: 20px 22px;
+      text-align: left;
+      box-shadow: 0 0 15px rgba(0, 255, 0, 0.1);
+      transition: border-color 0.2s ease, box-shadow 0.2s ease;
+      overflow: hidden;
+    }
+    .ticker-card::before {
+      content: "";
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 2px;
+      background: linear-gradient(90deg, transparent, var(--green), transparent);
+    }
+    .ticker-card:hover {
+      border-color: rgba(0, 255, 0, 0.65);
+      box-shadow: 0 8px 25px rgba(0, 255, 0, 0.16);
+    }
+    .ticker-card p {
+      font-size: 0.93rem;
+      color: #e4f2e4;
+      margin-bottom: 12px;
+    }
+    .ticker-src {
+      color: #27c93f;
+      font-size: 0.82rem;
+      text-align: right;
+    }
+
+    /* Section Headings */
+    section { padding: 85px 0; }
+    .manifesto-title {
+      font-family: var(--display);
+      font-size: clamp(2.4rem, 5vw, 4.2rem);
+      font-weight: 900;
+      letter-spacing: 3px;
+      text-transform: uppercase;
+      text-align: center;
+      color: #53c8ff;
+      text-shadow: 3px 3px 0px #00ff00, -2px -2px 0px #a020f0;
+      margin-bottom: 36px;
+    }
+
+    /* Live Inspector Console */
+    .terminal-panel {
+      background: rgba(8, 16, 8, 0.86);
+      border: 1px solid rgba(0, 255, 0, 0.35);
+      border-radius: 12px;
+      padding: 24px;
+      box-shadow: 0 12px 35px rgba(0, 0, 0, 0.65), 0 0 25px rgba(0, 255, 0, 0.08);
+    }
+    .console-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding-bottom: 12px;
+      margin-bottom: 18px;
+      border-bottom: 1px solid rgba(0, 255, 0, 0.2);
+      font-size: 0.85rem;
+      color: var(--green);
+    }
+    .pill {
+      padding: 3px 11px;
+      border-radius: 20px;
+      font-size: 0.75rem;
+      font-weight: 700;
+      border: 1px solid currentColor;
+    }
+    .inspector-controls {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 14px;
+      margin-bottom: 18px;
+    }
+    .field label {
+      display: block;
+      font-size: 0.78rem;
+      color: var(--green-dim);
+      margin-bottom: 5px;
+      text-transform: uppercase;
+    }
+    .field input[type="text"],
+    .field input[type="number"] {
+      width: 100%;
+      padding: 9px 12px;
+      background: #050a05;
+      border: 1px solid rgba(0, 255, 0, 0.32);
+      border-radius: 5px;
+      color: #fff;
+      font-family: var(--mono);
+      font-size: 0.9rem;
+    }
+    .field input[type="range"] {
+      width: 100%;
+      accent-color: var(--green);
+      margin-top: 8px;
+    }
+    .dropzone {
+      border: 1.5px dashed rgba(0, 255, 0, 0.45);
+      border-radius: 10px;
+      padding: 26px;
+      text-align: center;
+      background: rgba(0, 255, 0, 0.03);
+      cursor: pointer;
+      transition: all 0.2s ease;
+      margin-bottom: 18px;
+    }
+    .dropzone:hover, .dropzone.dragover {
+      border-color: var(--green);
+      background: rgba(0, 255, 0, 0.08);
+      box-shadow: 0 0 20px rgba(0, 255, 0, 0.14);
+    }
+
+    /* Results Grid */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 12px;
+      margin: 18px 0;
+    }
+    .kpi-box {
+      background: #060b06;
+      border: 1px solid rgba(0, 255, 0, 0.28);
+      border-radius: 8px;
+      padding: 12px 14px;
+    }
+    .kpi-label { font-size: 0.72rem; color: var(--muted); text-transform: uppercase; }
+    .kpi-value { font-family: var(--display); font-size: 1.55rem; color: #fff; margin-top: 4px; }
+
+    .sla-banner {
+      padding: 14px 18px;
+      border-radius: 8px;
+      margin: 14px 0 20px 0;
+      border: 1px solid var(--green);
+      background: rgba(0, 255, 0, 0.07);
+    }
+    .sla-banner.high { border-color: var(--crimson); background: rgba(255, 47, 63, 0.12); }
+    .sla-banner.medium { border-color: var(--amber); background: rgba(255, 189, 46, 0.10); }
+
+    .images-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 16px;
+      margin-bottom: 18px;
+    }
+    .img-card {
+      background: #050505;
+      border: 1px solid #2b382b;
+      border-radius: 8px;
+      padding: 10px;
+    }
+    .img-card h4 { font-size: 0.85rem; color: var(--green); margin-bottom: 8px; }
+    .img-card img { width: 100%; border-radius: 5px; display: block; }
+
+    /* Dual Pipeline Cards (Pricing-style) */
+    .dual-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+      gap: 28px;
+      max-width: 1040px;
+      margin: 0 auto;
+    }
+    .tier-card {
+      background: rgba(0, 0, 0, 0.86);
+      border: 1px solid #333;
+      border-radius: 16px;
+      padding: 30px;
+      transition: border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+    .tier-card:hover { border-color: #555; }
+    .tier-card.featured {
+      border: 2px solid var(--purple);
+      box-shadow: 0 0 28px rgba(160, 32, 240, 0.24);
+    }
+    .tier-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
+    .tier-name { font-size: 1.55rem; font-weight: 700; color: #fff; }
+    .tier-metric {
+      font-family: var(--display);
+      font-size: 2.6rem;
+      color: #fff;
+      margin: 12px 0;
+    }
+    .tier-badge {
+      padding: 4px 10px;
+      border-radius: 6px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: var(--purple-hot);
+      background: rgba(160, 32, 240, 0.16);
+    }
+    .feature-list { list-style: none; margin-top: 18px; }
+    .feature-list li {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 8px 0;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+      font-size: 0.9rem;
+      color: #ccc;
+    }
+    .tag-e { color: var(--purple-hot); text-shadow: 0 0 6px rgba(206, 83, 255, 0.45); font-weight: 700; }
+    .tag-u { color: var(--amber); text-shadow: 0 0 6px rgba(255, 189, 46, 0.45); font-weight: 700; }
+
+    /* Crimson SLA Console (V.L.I.D.-style) */
+    .vlid-console {
+      background: var(--crimson-bg);
+      border: 1px solid #3b1d22;
+      border-radius: 12px;
+      padding: 26px;
+      box-shadow: 0 12px 35px rgba(0, 0, 0, 0.65);
+      transition: border-color 0.25s ease, box-shadow 0.25s ease;
+    }
+    .vlid-console:hover {
+      border-color: var(--crimson);
+      box-shadow: 0 16px 45px rgba(0, 0, 0, 0.75), 0 0 36px rgba(255, 47, 63, 0.18);
+    }
+    .vlid-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding-bottom: 12px;
+      margin-bottom: 18px;
+      border-bottom: 1px solid rgba(255, 47, 63, 0.25);
+      color: #ff6a75;
+      font-size: 0.88rem;
+    }
+    .vlid-stats {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 14px;
+      margin-top: 18px;
+    }
+    .vlid-stat {
+      background: #1a0d10;
+      border: 1px solid rgba(255, 47, 63, 0.28);
+      border-radius: 8px;
+      padding: 16px;
+      text-align: center;
+    }
+    .vlid-stat strong { font-family: var(--display); font-size: 1.7rem; color: #fff; display: block; }
+    .vlid-stat span { font-size: 0.78rem; color: #a3868a; text-transform: uppercase; }
+
+    /* Data Table */
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 12px;
+      font-size: 0.86rem;
+    }
+    th, td {
+      padding: 10px 12px;
+      text-align: left;
+      border-bottom: 1px solid rgba(0, 255, 0, 0.14);
+    }
+    th {
+      color: var(--green);
+      text-transform: uppercase;
+      font-size: 0.78rem;
+      background: rgba(0, 255, 0, 0.05);
+    }
+
+    /* FAQ Terminal Accordion */
+    .faq-box {
+      background: rgba(10, 25, 10, 0.42);
+      border: 1px solid rgba(0, 255, 0, 0.3);
+      border-radius: 10px;
+      padding: 28px;
+    }
+    .faq-subtitle {
+      color: var(--green);
+      font-family: var(--display);
+      font-size: 1.35rem;
+      letter-spacing: 1px;
+      margin-bottom: 14px;
+      text-shadow: 0 0 8px rgba(0, 255, 0, 0.4);
+    }
+    .faq-item {
+      border-bottom: 1px solid rgba(0, 255, 0, 0.12);
+      padding: 12px 8px;
+      cursor: pointer;
+    }
+    .faq-q {
+      display: flex;
+      gap: 12px;
+      color: #e6f2e6;
+      font-size: 0.96rem;
+    }
+    .faq-q::before { content: ">"; color: var(--muted); font-weight: bold; }
+    .faq-item.open .faq-q { color: var(--green); }
+    .faq-item.open .faq-q::before { color: var(--green); }
+    .faq-a {
+      display: none;
+      margin-top: 10px;
+      margin-left: 20px;
+      padding-left: 14px;
+      border-left: 2px solid rgba(0, 255, 0, 0.35);
+      color: #b7ceb7;
+      font-size: 0.88rem;
+    }
+    .faq-item.open .faq-a { display: block; }
+
+    footer {
+      text-align: center;
+      padding: 36px 20px;
+      border-top: 1px solid rgba(0, 255, 0, 0.15);
+      color: var(--muted);
+      font-size: 0.84rem;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="constellation"></canvas>
+  <div class="scanlines"></div>
+
+  <header class="header" id="navbar">
+    <a href="#" class="brand-icon">&gt;_ RW // V3</a>
+    <nav class="nav-links">
+      <a class="nav-link" href="#inspector">INSPECT</a>
+      <a class="nav-link crimson" href="#sla">SEVERITY_SLA</a>
+      <a class="nav-link" href="#pipeline">PIPELINE</a>
+      <a class="nav-link" href="#workorders">WORK_ORDERS</a>
+      <a class="nav-link" href="#faq">FAQ</a>
+    </nav>
+    <a class="nav-auth-btn" href="/docs" target="_blank">SWAGGER / API_DOCS</a>
+  </header>
+
+  <main class="container">
+    <!-- HERO SECTION -->
+    <section class="hero">
+      <div class="hero-block-logo">ROADWATCH</div>
+      <p class="hacker-subtitle">
+        // Turn any road photo into an instant, explainable pothole &amp; severity report<span class="cursor">_</span>
+      </p>
+
+      <div class="hero-buttons">
+        <a href="#inspector" class="hacker-cta-btn primary">[ UPLOAD_ROAD_IMAGE ]</a>
+        <button id="heroSampleBtn" class="hacker-cta-btn">[ RUN_SAMPLE_DEMO ]</button>
+      </div>
+
+      <label class="terms-row">
+        <input type="checkbox" id="privacyCheck" checked />
+        <span>Enable <span class="hl">Zero-PII Privacy Redaction</span> (auto-blur faces &amp; license plates)</span>
+      </label>
+
+      <div class="news-headlines">
+        <div class="ticker-card">
+          <p>&gt; Two-stage deep learning pipeline: MobileNetV2 + Grad-CAM paired with Ultralytics YOLOv8 localization.</p>
+          <div class="ticker-src">//STAGE_A+B: - VTU 1BCP308</div>
+        </div>
+        <div class="ticker-card">
+          <p>&gt; Objective repair prioritization: 0-100 Priority Score, SLA response tiers (&lt;48h), and INR patching estimates.</p>
+          <div class="ticker-src">//STAGE_C: - SEVERITY ENGINE</div>
+        </div>
+        <div class="ticker-card">
+          <p>&gt; Built for SDG 9 (Infrastructure), SDG 11 (Sustainable Cities), and SDG 3 (Two-Wheeler Road Safety).</p>
+          <div class="ticker-src">//IMPACT: - ZERO SPECIAL HARDWARE</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- LIVE INSPECTOR CONSOLE -->
+    <section id="inspector">
+      <h2 class="manifesto-title">LIVE_INSPECTOR</h2>
+      <div class="terminal-panel">
+        <div class="console-bar">
+          <span>roadwatch / live_inference_console</span>
+          <span class="pill" id="backendBadge">ACTIVE_BACKEND // LOADING...</span>
+        </div>
+
+        <div class="inspector-controls">
+          <div class="field">
+            <label>Road Segment Name</label>
+            <input type="text" id="roadNameInput" value="MG Road Eastbound" />
+          </div>
+          <div class="field">
+            <label>Municipal Ward / Zone</label>
+            <input type="text" id="wardNameInput" value="Ward 111 - Shantala Nagar" />
+          </div>
+          <div class="field">
+            <label>Confidence Threshold: <span id="confVal">0.35</span></label>
+            <input type="range" id="confSlider" min="0.10" max="0.90" step="0.05" value="0.35" />
+          </div>
+        </div>
+
+        <div class="dropzone" id="dropzone">
+          <input type="file" id="fileInput" accept="image/*" style="display:none" />
+          <p style="color: var(--green); font-weight:700;">&gt; CLICK OR DRAG &amp; DROP ROAD PHOTO HERE (JPG / PNG / WEBP)</p>
+          <p style="color: var(--muted); font-size:0.84rem; margin-top:6px;">
+            Or click <b>[ RUN_SAMPLE_DEMO ]</b> above for an instant 1-click synthetic road inspection.
+          </p>
+        </div>
+
+        <div id="resultsArea" style="display:none;">
+          <div class="kpi-grid">
+            <div class="kpi-box"><div class="kpi-label">Potholes Found</div><div class="kpi-value" id="kpiCount">0</div></div>
+            <div class="kpi-box"><div class="kpi-label">Affected Area</div><div class="kpi-value" id="kpiRatio">0%</div></div>
+            <div class="kpi-box"><div class="kpi-label">Severity</div><div class="kpi-value" id="kpiSeverity">None</div></div>
+            <div class="kpi-box"><div class="kpi-label">Priority Score</div><div class="kpi-value" id="kpiPriority">0 / 100</div></div>
+            <div class="kpi-box"><div class="kpi-label">Est. Patch Cost</div><div class="kpi-value" id="kpiCost">INR 0</div></div>
+            <div class="kpi-box"><div class="kpi-label">CPU Latency</div><div class="kpi-value" id="kpiLatency">0 ms</div></div>
+          </div>
+
+          <div class="sla-banner" id="slaBanner">
+            <div style="font-weight:700; margin-bottom:4px;" id="slaTierText"></div>
+            <div style="font-size:0.9rem; color:#ddd;" id="slaActionText"></div>
+          </div>
+
+          <div class="images-grid">
+            <div class="img-card">
+              <h4>01 // PREPROCESSED (PRIVACY-SAFE)</h4>
+              <img id="imgOrig" alt="Original preprocessed" />
+            </div>
+            <div class="img-card">
+              <h4>02 // STAGE B BOUNDING BOXES</h4>
+              <img id="imgAnnotated" alt="Annotated detections" />
+            </div>
+            <div class="img-card">
+              <h4>03 // STAGE A GRAD-CAM SALIENCY</h4>
+              <img id="imgGradcam" alt="Grad-CAM overlay" />
+            </div>
+          </div>
+
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+            <h4 style="color:var(--green);">&gt; PER-POTHOLE TELEMETRY TABLE</h4>
+            <button id="downloadCsvBtn" class="hacker-cta-btn" style="padding:8px 16px; font-size:0.82rem;">[ DOWNLOAD_CSV_REPORT ]</button>
+          </div>
+          <div style="overflow-x:auto;">
+            <table>
+              <thead>
+                <tr>
+                  <th>ID</th>
+                  <th>BBox (x1, y1, x2, y2)</th>
+                  <th>Confidence</th>
+                  <th>Area (px²)</th>
+                  <th>Area Ratio</th>
+                  <th>Severity</th>
+                </tr>
+              </thead>
+              <tbody id="detTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TWO-STAGE AI PIPELINE (EVADUS PRICING CARD STYLE) -->
+    <section id="pipeline">
+      <h2 class="manifesto-title">TWO_STAGE_AI</h2>
+      <div class="dual-grid">
+        <div class="tier-card">
+          <div class="tier-header">
+            <div class="tier-name">Stage A: Classifier</div>
+            <span style="color:var(--green); font-size:0.85rem;">BASELINE</span>
+          </div>
+          <div class="tier-metric">92.7% <span style="font-size:1rem; color:var(--muted);">Accuracy</span></div>
+          <ul class="feature-list">
+            <li><span>MobileNetV2 Transfer Learning</span><span class="tag-e">[ CNN ]</span></li>
+            <li><span>93.5% Pothole Class Recall</span><span class="tag-e">[ +AUG ]</span></li>
+            <li><span>Grad-CAM Layer `features[-1]`</span><span class="tag-e">[ XAI ]</span></li>
+            <li><span>34 ms CPU Inference Latency</span><span class="tag-u">[ FAST ]</span></li>
+          </ul>
+        </div>
+
+        <div class="tier-card featured">
+          <div class="tier-header">
+            <div class="tier-name">Stage B: YOLOv8 Detector</div>
+            <span class="tier-badge">PRODUCTION</span>
+          </div>
+          <div class="tier-metric">0.794 <span style="font-size:1rem; color:var(--muted);">mAP@0.5</span></div>
+          <ul class="feature-list">
+            <li><span>YOLOv8n / YOLOv8s Localization</span><span class="tag-e">[ BBOX ]</span></li>
+            <li><span>0.812 Recall @ Conf 0.35</span><span class="tag-e">[ TUNED ]</span></li>
+            <li><span>OpenCV Depression Fallback</span><span class="tag-u">[ OFFLINE ]</span></li>
+            <li><span>Direct Feed into Stage C SLA</span><span class="tag-u">[ 0-100 ]</span></li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- CRIMSON SEVERITY SLA CONSOLE (V.L.I.D.-STYLE) -->
+    <section id="sla">
+      <h2 class="manifesto-title" style="color:#ff5461; text-shadow:3px 3px 0px #ff2f3f;">SEVERITY_SLA</h2>
+      <div class="vlid-console">
+        <div class="vlid-bar">
+          <span>roadwatch / stage_c_severity_engine</span>
+          <span class="pill" style="color:var(--crimson);">MUNICIPAL_SLA</span>
+        </div>
+        <h3 style="color:#fff; font-size:1.5rem; margin-bottom:10px;">Objective Repair Prioritization, Not Guesswork</h3>
+        <p style="color:#d2b8bc; font-size:0.95rem; max-width:850px;">
+          Every detected pothole bounding box is divided by total road image area to assign standardized Low, Medium, or High severity ratings, a 0–100 Priority Score, and indicative INR patching budgets.
+        </p>
+        <div class="vlid-stats">
+          <div class="vlid-stat"><strong>&lt; 2%</strong><span>Low Severity (Preventive Seal)</span></div>
+          <div class="vlid-stat"><strong>2% – 8%</strong><span>Medium Severity (1–2 Weeks)</span></div>
+          <div class="vlid-stat"><strong style="color:var(--crimson);">&ge; 8%</strong><span>High Severity (&lt; 48h Emergency)</span></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- WORK ORDERS & BENCHMARKS -->
+    <section id="workorders">
+      <h2 class="manifesto-title">WORK_ORDERS</h2>
+      <div class="terminal-panel">
+        <div class="console-bar">
+          <span>sqlite / municipal_priority_queue</span>
+          <button id="refreshDbBtn" class="hacker-cta-btn" style="padding:5px 12px; font-size:0.78rem;">[ REFRESH_DB ]</button>
+        </div>
+        <div style="overflow-x:auto;">
+          <table>
+            <thead>
+              <tr>
+                <th>ID</th>
+                <th>Road Segment</th>
+                <th>Ward</th>
+                <th>Potholes</th>
+                <th>Severity</th>
+                <th>Priority</th>
+                <th>Urgency SLA</th>
+                <th>Est. Cost (INR)</th>
+              </tr>
+            </thead>
+            <tbody id="workOrdersBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- FAQ & COMMUNITY CHANNELS -->
+    <section id="faq">
+      <h2 class="manifesto-title">FAQ_DATABASE</h2>
+      <div class="faq-box">
+        <div class="faq-subtitle">PROJECT_LINKS</div>
+        <div style="margin-bottom:26px; display:flex; flex-direction:column; gap:8px;">
+          <div>&gt; <a href="/docs" target="_blank" style="color:var(--green);">Swagger Interactive REST API Docs (/docs)</a></div>
+          <div>&gt; <a href="https://github.com/rijulbhattacharjee-commits/Roadwatch---An-AI-powered-pothole-detection-system" target="_blank" style="color:var(--green);">GitHub Source Repository</a></div>
+          <div>&gt; <a href="http://localhost:8501" target="_blank" style="color:var(--green);">Streamlit 5-Tab Workbench (Port 8501)</a></div>
+        </div>
+
+        <div class="faq-subtitle">FAQ_DATABASE</div>
+        <div class="faq-item">
+          <div class="faq-q">Why use a two-stage pipeline (MobileNetV2 + YOLOv8) instead of one model?</div>
+          <div class="faq-a">MobileNetV2 serves as a fast classification baseline with Grad-CAM visual explanations, while YOLOv8 supplies exact pixel bounding boxes needed for area-based severity scoring.</div>
+        </div>
+        <div class="faq-item">
+          <div class="faq-q">Why is recall prioritized over precision for pothole detection?</div>
+          <div class="faq-a">Missing a dangerous pothole (False Negative) risks two-wheeler accidents and vehicle damage, whereas a False Positive only prompts a quick manual visual review.</div>
+        </div>
+        <div class="faq-item">
+          <div class="faq-q">How does RoadWatch protect pedestrian and driver privacy?</div>
+          <div class="faq-a">Before saving or generating PDF reports, `src/privacy.py` automatically detects and blurs human faces and vehicle license plates using Haar cascades and character-stroke morphology.</div>
+        </div>
+        <div class="faq-item">
+          <div class="faq-q">How is data leakage prevented when splitting road video frames?</div>
+          <div class="faq-a">Frames from the same video sequence are kept strictly inside a single split (train, val, or test) and verified using MD5 image hashing in `01_eda.ipynb`.</div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    ROADWATCH // VTU COMMUNITY &amp; SOCIETAL PROJECT (1BCP308) // DECISION SUPPORT SYSTEM
+  </footer>
+
+  <script>
+    // 1. Particle Constellation Network Canvas
+    (function() {
+      const canvas = document.getElementById('constellation');
+      const ctx = canvas.getContext('2d');
+      let w, h;
+      function resize() {
+        w = canvas.width = window.innerWidth;
+        h = canvas.height = window.innerHeight;
+      }
+      resize();
+      window.addEventListener('resize', resize);
+
+      const nodes = Array.from({ length: 68 }, () => ({
+        x: Math.random() * w,
+        y: Math.random() * h,
+        vx: (Math.random() - 0.5) * 0.5,
+        vy: (Math.random() - 0.5) * 0.5,
+        r: Math.random() * 1.9 + 0.8
+      }));
+
+      function frame() {
+        ctx.clearRect(0, 0, w, h);
+        for (let i = 0; i < nodes.length; i++) {
+          const a = nodes[i];
+          a.x += a.vx; a.y += a.vy;
+          if (a.x < 0 || a.x > w) a.vx *= -1;
+          if (a.y < 0 || a.y > h) a.vy *= -1;
+          ctx.beginPath();
+          ctx.arc(a.x, a.y, a.r, 0, Math.PI * 2);
+          ctx.fillStyle = '#00ff00';
+          ctx.fill();
+
+          for (let j = i + 1; j < nodes.length; j++) {
+            const b = nodes[j];
+            const dist = Math.hypot(a.x - b.x, a.y - b.y);
+            if (dist < 150) {
+              ctx.beginPath();
+              ctx.moveTo(a.x, a.y);
+              ctx.lineTo(b.x, b.y);
+              ctx.strokeStyle = `rgba(0, 255, 0, ${0.32 * (1 - dist / 150)})`;
+              ctx.lineWidth = 0.85;
+              ctx.stroke();
+            }
+          }
+        }
+        requestAnimationFrame(frame);
+      }
+      frame();
+    })();
+
+    // 2. Navbar scroll shrink
+    window.addEventListener('scroll', () => {
+      document.getElementById('navbar').classList.toggle('scrolled', window.scrollY > 40);
+    });
+
+    // 3. FAQ Accordion
+    document.querySelectorAll('.faq-item').forEach(item => {
+      item.addEventListener('click', () => item.classList.toggle('open'));
+    });
+
+    // 4. API Integration
+    let lastResult = null;
+    const confSlider = document.getElementById('confSlider');
+    const confVal = document.getElementById('confVal');
+    confSlider.addEventListener('input', () => { confVal.textContent = Number(confSlider.value).toFixed(2); });
+
+    async function loadHealthAndWorkOrders() {
+      try {
+        const hRes = await fetch('/api/v1/health');
+        const hData = await hRes.json();
+        document.getElementById('backendBadge').textContent = `BACKEND // ${hData.active_detector_backend}`;
+      } catch (e) {
+        document.getElementById('backendBadge').textContent = 'BACKEND // OFFLINE';
+      }
+      try {
+        const wRes = await fetch('/api/v1/inspections?limit=20');
+        const wData = await wRes.json();
+        const tbody = document.getElementById('workOrdersBody');
+        tbody.innerHTML = (wData.inspections || []).map(r => `
+          <tr>
+            <td>#${r.id}</td>
+            <td>${r.road_name}</td>
+            <td>${r.ward_name}</td>
+            <td>${r.pothole_count}</td>
+            <td style="font-weight:700; color:${r.overall_severity === 'High' ? '#ff2f3f' : r.overall_severity === 'Medium' ? '#ffbd2e' : '#00ff00'}">${r.overall_severity}</td>
+            <td>${r.priority_score} / 100</td>
+            <td>${r.urgency_tier}</td>
+            <td>INR ${Number(r.estimated_cost_inr).toLocaleString()}</td>
+          </tr>
+        `).join('');
+      } catch (e) {}
+    }
+
+    function renderAnalysis(data) {
+      lastResult = data;
+      document.getElementById('resultsArea').style.display = 'block';
+      document.getElementById('kpiCount').textContent = data.pothole_count;
+      document.getElementById('kpiRatio').textContent = `${(data.total_area_ratio * 100).toFixed(2)}%`;
+      document.getElementById('kpiSeverity').textContent = data.overall_severity;
+      document.getElementById('kpiPriority').textContent = `${data.priority_score.toFixed(1)} / 100`;
+      document.getElementById('kpiCost').textContent = `INR ${Number(data.estimated_cost_inr).toLocaleString()}`;
+      document.getElementById('kpiLatency').textContent = `${data.inference_time_ms.toFixed(0)} ms`;
+
+      const banner = document.getElementById('slaBanner');
+      banner.className = 'sla-banner ' + (data.overall_severity === 'High' ? 'high' : data.overall_severity === 'Medium' ? 'medium' : '');
+      document.getElementById('slaTierText').textContent = `> MAINTENANCE_SLA: ${data.urgency_tier}`;
+      document.getElementById('slaActionText').textContent = `> CIVIL_ACTION: ${data.recommended_action}`;
+
+      if (data.original_image_b64) document.getElementById('imgOrig').src = data.original_image_b64;
+      if (data.annotated_image_b64) document.getElementById('imgAnnotated').src = data.annotated_image_b64;
+      if (data.gradcam_image_b64) document.getElementById('imgGradcam').src = data.gradcam_image_b64;
+
+      const tbody = document.getElementById('detTableBody');
+      if (!data.detections.length) {
+        tbody.innerHTML = '<tr><td colspan="6" style="color:var(--green);">No potholes detected above confidence threshold.</td></tr>';
+      } else {
+        tbody.innerHTML = data.detections.map(d => `
+          <tr>
+            <td>#${d.id}</td>
+            <td>(${d.bbox.map(v => Math.round(v)).join(', ')})</td>
+            <td>${d.confidence.toFixed(2)}</td>
+            <td>${Math.round(d.area_px)}</td>
+            <td>${(d.area_ratio * 100).toFixed(2)}%</td>
+            <td style="font-weight:700;">${d.severity}</td>
+          </tr>
+        `).join('');
+      }
+      loadHealthAndWorkOrders();
+    }
+
+    async function analyzeFile(file) {
+      const fd = new FormData();
+      fd.append('file', file);
+      fd.append('conf_threshold', confSlider.value);
+      fd.append('apply_privacy_blur', document.getElementById('privacyCheck').checked);
+      fd.append('save_to_db', 'true');
+      fd.append('include_images', 'true');
+      fd.append('road_name', document.getElementById('roadNameInput').value);
+      fd.append('ward_name', document.getElementById('wardNameInput').value);
+      const res = await fetch('/api/v1/analyze', { method: 'POST', body: fd });
+      const data = await res.json();
+      renderAnalysis(data);
+    }
+
+    document.getElementById('heroSampleBtn').addEventListener('click', async () => {
+      document.getElementById('inspector').scrollIntoView({ behavior: 'smooth' });
+      const fd = new FormData();
+      fd.append('conf_threshold', confSlider.value);
+      fd.append('apply_privacy_blur', document.getElementById('privacyCheck').checked);
+      fd.append('road_name', document.getElementById('roadNameInput').value);
+      fd.append('ward_name', document.getElementById('wardNameInput').value);
+      const res = await fetch('/api/v1/sample-demo', { method: 'POST', body: fd });
+      const data = await res.json();
+      renderAnalysis(data);
+    });
+
+    const dropzone = document.getElementById('dropzone');
+    const fileInput = document.getElementById('fileInput');
+    dropzone.addEventListener('click', () => fileInput.click());
+    fileInput.addEventListener('change', e => { if (e.target.files[0]) analyzeFile(e.target.files[0]); });
+    dropzone.addEventListener('dragover', e => { e.preventDefault(); dropzone.classList.add('dragover'); });
+    dropzone.addEventListener('dragleave', () => dropzone.classList.remove('dragover'));
+    dropzone.addEventListener('drop', e => {
+      e.preventDefault();
+      dropzone.classList.remove('dragover');
+      if (e.dataTransfer.files[0]) analyzeFile(e.dataTransfer.files[0]);
+    });
+
+    document.getElementById('downloadCsvBtn').addEventListener('click', () => {
+      if (!lastResult) return;
+      const rows = [['ID','X1','Y1','X2','Y2','Confidence','Area_px','Area_Ratio','Severity','Road','Ward','Priority_Score']];
+      lastResult.detections.forEach(d => {
+        rows.push([d.id, ...d.bbox, d.confidence, d.area_px, d.area_ratio, d.severity, lastResult.road_name, lastResult.ward_name, lastResult.priority_score]);
+      });
+      const csv = rows.map(r => r.join(',')).join('\n');
+      const blob = new Blob([csv], { type: 'text/csv' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `roadwatch_report_${lastResult.source_name}.csv`;
+      a.click();
+    });
+
+    document.getElementById('refreshDbBtn').addEventListener('click', loadHealthAndWorkOrders);
+    loadHealthAndWorkOrders();
+  </script>
+</body>
+</html>

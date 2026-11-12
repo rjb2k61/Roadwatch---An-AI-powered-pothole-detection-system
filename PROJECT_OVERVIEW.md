@@ -3,7 +3,7 @@
 
 > **A living document tracking the complete conceptual background, system architecture, implemented codebase, mathematical formulations, execution guide, viva preparation, and upcoming roadmap.**
 > 
-> *Last Updated: November 10, 2026*  
+> *Last Updated: November 13, 2026*  
 > *Repository:* [GitHub: Roadwatch---An-AI-powered-pothole-detection-system](https://github.com/rijulbhattacharjee-commits/Roadwatch---An-AI-powered-pothole-detection-system.git)
 
 ---
@@ -237,13 +237,15 @@ RoadWatch integrates an automated privacy filter (`src/privacy.py`):
 
 ## 8. Full-Stack Web & REST Capabilities
 
-### 8.1 Streamlit Web Portal (`app.py`)
+### 8.1 Streamlit Web Portal (`app.py`, `src/ui_theme.py`, `.streamlit/config.toml`)
+- Styled with an **Evadus-inspired Cyberpunk Terminal UI** (`#0a0a0a` dark base, phosphorescent `#00ff00` terminal green borders, floating pill navbar, blocky cyan-blue `ROADWATCH` hero, animated constellation particle canvas, crimson `#ff2f3f` SLA alert consoles, and purple `#a020f0` ML cards).
 - Provides a responsive, 5-tab user interface.
 - Includes a **1-Click Synthetic Sample Demo** generating an asphalt road with realistic depressions, allowing examiners to test detection, severity rating, and PDF generation without uploading custom files.
 - Supports side-by-side visual comparisons, batch ward queue ranking, and interactive Folium maps.
 
-### 8.2 FastAPI REST Service (`api.py`)
-- Allows municipal web portals, citizen grievance apps, or drone edge devices to submit road photos via standard HTTP requests.
+### 8.2 FastAPI REST Service & Native Cyber-Terminal Portal (`api.py`, `static/index.html`)
+- Serves a native **Evadus-styled single-page web interface** directly at `http://localhost:8000/` with live particle constellation canvas, drag-and-drop analyzer, 1-click sample demo, SLA console, SQLite work-order table, and FAQ accordion.
+- Allows municipal web portals, citizen grievance apps, or drone edge devices to submit road photos via standard HTTP requests (`/api/v1/analyze`, `/api/v1/sample-demo`, `/api/v1/inspections`).
 - Automatic interactive documentation available at `http://localhost:8000/docs` (Swagger UI) and `http://localhost:8000/redoc`.
 
 ---
@@ -370,3 +372,4 @@ pytest -v
 | **Nov 10, 2026** | `v0.3.1` | Upgraded Streamlit app to 5 tabs (Batch Ward Survey, Video Sampling, City Map, and Evaluation Dashboard) and PDF reports with embedded images. |
 | **Nov 10, 2026** | `v0.3.2` | Created automated 12-slide widescreen presentation (`docs/RoadWatch_Comprehensive_Presentation.pptx`). |
 | **Nov 10, 2026** | `v1.0.0` | Created master living documentation (`PROJECT_OVERVIEW.md`) with comprehensive mathematical, architectural, and operational details. |
+| **Nov 13, 2026** | `v1.1.0` | Redesigned both Streamlit (`src/ui_theme.py`, `.streamlit/config.toml`) and FastAPI (`static/index.html`, `api.py`) UIs with the Evadus-inspired dark cyberpunk terminal theme, live particle constellation canvas, floating pill navbar, blocky cyan-blue hero, crimson/purple HUD consoles, and 1-click sample demo API. |
