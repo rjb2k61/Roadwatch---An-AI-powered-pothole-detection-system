@@ -8,6 +8,22 @@
 
 ---
 
+## 0. Current Implementation Status (Updated: 1 Dec 2026)
+
+> **See also:** [`REMAINING_TODO.md`](REMAINING_TODO.md) for the prioritized remaining checklist, and [`AGENT_HANDOFF_CONTEXT.md`](AGENT_HANDOFF_CONTEXT.md) for full technical context to hand off to another agent.
+
+| Area | Status | Summary of What Is Done |
+|---|---|---|
+| **GitHub Repo & Scaffolding** | **Done** | Git initialized on `main`, remote connected to `Roadwatch---An-AI-powered-pothole-detection-system.git`, full folder structure created. |
+| **Core ML & Inference Pipeline** | **Done (Code)** | `src/preprocess.py`, `src/infer.py` (YOLOv8 + MobileNetV2 + OpenCV fallback), `src/gradcam.py` implemented; trained weights (`models/best.pt`, `models/classifier_mobilenetv2.pt`) are still **Pending**. |
+| **Severity, SLA & Privacy Engine** | **Done** | `src/severity.py` (area ratio, Low/Med/High, 0–100 priority), `src/urgency.py` (SLA tiers + INR cost), `src/privacy.py` (face & plate blurring) implemented. |
+| **Persistence & Reporting** | **Done** | `src/database.py` (SQLite history + 5 seeded demo rows), `src/report.py` (CSV, PDF with embedded images, single & city Folium maps) implemented. |
+| **Full-Stack Web UI & REST API** | **Done** | 5-tab Streamlit app (`app.py` + `src/ui_theme.py` + `.streamlit/config.toml`) AND FastAPI backend (`api.py` + `static/index.html`) styled with the Evadus dark cyberpunk terminal theme. |
+| **Training Notebooks & Tests** | **Scaffolded / Written** | `notebooks/01_eda.ipynb`, `02_classifier_baseline.ipynb`, `03_yolo_training.ipynb` and `tests/test_roadwatch.py` created. **Pending:** Python 3.11/3.12 `.venv` setup and running `pytest` + training. |
+| **Docs & Presentation** | **Done (Drafts)** | `PROJECT_OVERVIEW.md` and 12-slide `docs/RoadWatch_Comprehensive_Presentation.pptx` generated. **Pending:** Final VTU report, literature survey table, MoRTH citations, real test metrics, cloud deploy. |
+
+---
+
 ## 1. Project Overview
 
 RoadWatch is a software-only web application that uses a deep learning model to detect potholes in road images or video. It marks each pothole on the image, estimates how severe it is, and produces a downloadable report that a municipal body, a civil engineer or a community group can use to prioritise repairs.
@@ -32,14 +48,14 @@ Road condition monitoring is mostly manual: inspectors drive or walk along roads
 > Manual road inspection is slow, subjective and unable to cover entire road networks, so potholes stay undetected until they cause accidents or vehicle damage. There is no simple, low-cost tool that lets a student, citizen group or local body upload ordinary road images and automatically get pothole locations within the image, a consistent severity rating and a summary report for repair prioritisation.
 
 ### 2.3 Objectives
-1. Study existing pothole detection approaches (manual, sensor-based, image-based) and identify gaps. *(Review 1)*
-2. Build a labelled pothole dataset pipeline from free public datasets, with cleaning, splitting and augmentation.
-3. Train a baseline image classifier (pothole / no pothole) using transfer learning.
-4. Train an object detector (YOLO) that localises potholes with bounding boxes.
-5. Evaluate both models with proper metrics (accuracy, precision, recall, F1, mAP) and compare them.
-6. Implement a severity rating (Low / Medium / High) based on pothole size relative to the image.
-7. Build a web application to upload images or video, see annotated results and download a report (CSV and PDF/HTML).
-8. Deploy a free public demo and document the system, test results, societal impact and sustainability.
+1. `[PENDING - Academic]` Study existing pothole detection approaches (manual, sensor-based, image-based) and identify gaps. *(Review 1)*
+2. `[IN PROGRESS - Pipeline Ready, Data Pending]` Build a labelled pothole dataset pipeline from free public datasets, with cleaning, splitting and augmentation (`data/data.yaml`, `notebooks/01_eda.ipynb` ready; raw/processed images pending).
+3. `[IN PROGRESS - Code Ready, Weights Pending]` Train a baseline image classifier (pothole / no pothole) using transfer learning (`notebooks/02_classifier_baseline.ipynb`, `src/gradcam.py` ready; training pending).
+4. `[IN PROGRESS - Code Ready, Weights Pending]` Train an object detector (YOLO) that localises potholes with bounding boxes (`notebooks/03_yolo_training.ipynb`, `src/infer.py` ready; `models/best.pt` pending).
+5. `[PENDING - Needs Trained Models]` Evaluate both models with proper metrics (accuracy, precision, recall, F1, mAP) and compare them (UI dashboard ready in `src/evaluation_data.py` with reference numbers; needs real run metrics).
+6. `[DONE]` Implement a severity rating (Low / Medium / High) based on pothole size relative to the image (`src/severity.py`, `src/urgency.py`).
+7. `[DONE]` Build a web application to upload images or video, see annotated results and download a report (CSV and PDF/HTML) (`app.py`, `api.py`, `static/index.html`, `src/report.py`).
+8. `[IN PROGRESS]` Deploy a free public demo and document the system, test results, societal impact and sustainability (`PROJECT_OVERVIEW.md` & `.pptx` done; cloud deployment & final VTU report pending).
 
 ### 2.4 Target Metrics (set before experiments, report honestly)
 | Metric | Target |
@@ -272,16 +288,16 @@ All members contribute to the report and the presentation. Record individual con
 ### 9.2 Timeline aligned to the college schedule
 The following assumes work starts the week of 9 November 2026. Adjust it with your guide.
 
-| Dates | Milestone | Output |
-|---|---|---|
-| 9–13 Nov | Finalise topic and problem statement, get guide approval, finish literature survey, collect datasets | Approved proposal, literature table, dataset folder |
-| 14–20 Nov | Data cleaning, EDA, baseline classifier | Notebook, baseline metrics |
-| 21–27 Nov | YOLO training, severity engine, first working app | Working prototype/MVP |
-| 28–30 Nov | Testing, error analysis, report writing, deployment | Test results, draft report, live demo link |
-| **1–3 Dec** | **Review 3: final demo and evaluation** | Final working model, report, presentation |
-| 4–8 Dec | Polish UI, prepare poster and exhibition demo | Slides, poster |
-| **9 Dec** | **Department-level mini-project exhibition** | Live demo |
-| **17 Dec** | **College-level exhibition** | Live demo |
+| Dates | Milestone | Output | Current Status (as of 1 Dec) |
+|---|---|---|---|
+| 9–13 Nov | Finalise topic and problem statement, get guide approval, finish literature survey, collect datasets | Approved proposal, literature table, dataset folder | **Partial** (Repo & plan done; literature table & dataset download pending) |
+| 14–20 Nov | Data cleaning, EDA, baseline classifier | Notebook, baseline metrics | **Partial** (`01_eda.ipynb` & `02_classifier_baseline.ipynb` created; dataset & GPU run pending) |
+| 21–27 Nov | YOLO training, severity engine, first working app | Working prototype/MVP | **Partial** (Full-stack Streamlit + FastAPI + SQLite + Evadus UI + severity/privacy/report done; `best.pt` training pending) |
+| 28–30 Nov | Testing, error analysis, report writing, deployment | Test results, draft report, live demo link | **In Progress** (`tests/test_roadwatch.py` & `PROJECT_OVERVIEW.md` done; `.venv` + `pytest` run + cloud deploy + report pending) |
+| **1–3 Dec** | **Review 3: final demo and evaluation** | Final working model, report, presentation | **Pending** (12-slide `.pptx` ready; needs trained weights, real metrics & final report) |
+| 4–8 Dec | Polish UI, prepare poster and exhibition demo | Slides, poster | **Partial** (UI polished with Evadus theme; poster & 2-min backup video pending) |
+| **9 Dec** | **Department-level mini-project exhibition** | Live demo | **Pending** |
+| **17 Dec** | **College-level exhibition** | Live demo | **Pending** |
 
 ### 9.3 Core algorithm (severity)
 ```text
