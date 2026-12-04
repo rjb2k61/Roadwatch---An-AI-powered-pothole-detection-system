@@ -1,0 +1,72 @@
+{
+  "detection_splits": {
+    "train": {
+      "total_images": 1279,
+      "positive_images": 1113,
+      "negative_background_images": 166,
+      "pothole_instances": 4309
+    },
+    "val": {
+      "total_images": 273,
+      "positive_images": 238,
+      "negative_background_images": 35,
+      "pothole_instances": 762
+    },
+    "test": {
+      "total_images": 274,
+      "positive_images": 239,
+      "negative_background_images": 35,
+      "pothole_instances": 828
+    }
+  },
+  "total_detection_images": 1826,
+  "total_pothole_instances": 5899,
+  "classification_splits": {
+    "train": {
+      "normal": 244,
+      "pothole": 488,
+      "total": 732
+    },
+    "val": {
+      "normal": 52,
+      "pothole": 104,
+      "total": 156
+    },
+    "test": {
+      "normal": 53,
+      "pothole": 106,
+      "total": 159
+    }
+  },
+  "total_classification_images": 1047,
+  "resolution_range": {
+    "min_width": 135,
+    "min_height": 120,
+    "max_width": 5760,
+    "max_height": 3840
+  },
+  "cross_split_md5_duplicates": {
+    "detection": 0,
+    "classification": 0
+  },
+  "sources": [
+    {
+      "slug": "andrewmvd/pothole-detection",
+      "url": "https://www.kaggle.com/datasets/andrewmvd/pothole-detection",
+      "format": "Pascal VOC XML",
+      "license": "CC0: Public Domain"
+    },
+    {
+      "slug": "anggadwisunarto/potholes-detection-yolov8",
+      "url": "https://www.kaggle.com/datasets/anggadwisunarto/potholes-detection-yolov8",
+      "format": "YOLOv8 TXT",
+      "license": "Open Kaggle Dataset"
+    },
+    {
+      "slug": "atulyakumar98/pothole-detection-dataset",
+      "url": "https://www.kaggle.com/datasets/atulyakumar98/pothole-detection-dataset",
+      "format": "Folder Classification (normal / potholes)",
+      "license": "Open Kaggle Dataset"
+    }
+  ]
+}

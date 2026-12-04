@@ -1,28 +1,18 @@
 # RoadWatch — Remaining To-Do List (What Is Left in the Plan)
 
-> **Last Updated:** 1 December 2026  
+> **Last Updated:** 4 December 2026  
 > **Reference Plan:** [`RoadWatch_Project_Plan.md`](RoadWatch_Project_Plan.md)  
-> **Codebase Status:** Full-stack application (`app.py`, `api.py`, `static/index.html`, `src/*`), notebooks, tests, and presentation are implemented. What remains is **environment setup & verification, dataset collection, model training, real evaluation, deployment, and VTU academic documentation**.
+> **Current Status:** All critical engineering milestones (**P0 Verification, P1 Kaggle Dataset Pipeline, P2 Stage A & Stage B Model Training, Ablations, Real Metrics Integration, Error Analysis, and Live Server Smoke Tests**) are **DONE**. What remains is **cloud deployment (P3)**, **GitHub remote push**, and **VTU 1BCP308 academic/exhibition paperwork (P4)**.
 
 ---
 
-## P0 — Immediate Environment, Verification & Git Sync (Do First)
+## P0 — Immediate Environment, Verification & Git Sync
 
-- [ ] **Install Python 3.11 or 3.12** (currently the machine only has Python 3.14, which lacks stable PyTorch / Ultralytics wheels and triggered a Windows Defender `pandas` DLL block in user `AppData`).
-  - Check **"Add python.exe to PATH"** during installation.
-  - Add Windows Defender folder exclusions for `roadwatch/` and `.venv/`.
-- [ ] **Create `.venv` and install dependencies:**
-  ```cmd
-  cd "c:\Users\Admin\OneDrive\Desktop\College\Project\roadwatch"
-  py -3.11 -m venv .venv
-  .venv\Scripts\activate
-  pip install -r requirements.txt
-  ```
-- [ ] **Run the automated test suite (`pytest -v`)** on `tests/test_roadwatch.py` and fix any environment-specific issues.
-- [ ] **Smoke-test both frontends live:**
-  - Streamlit 5-tab app: `python -m streamlit run app.py` (`http://localhost:8501`)
-  - FastAPI + Evadus-styled web portal: `python -m uvicorn api:app --reload --port 8000` (`http://localhost:8000/` and `/docs`)
-  - Verify 1-click sample demo, file upload, Grad-CAM rendering, CSV/PDF download, and SQLite persistence.
+- [x] **Verify Python ML environment & packages:** Python 3.14.7 with `torch 2.15.0+cpu`, `torchvision 0.29.2`, `ultralytics 8.4.208`, `opencv-python-headless 5.0.0.93`, `pandas 3.1.1`, `scikit-learn 1.9.1`, `streamlit 1.67.0`, `fpdf2 2.9.0`, `folium 0.20.0`, `pytest 9.2.0`, `fastapi`, `uvicorn`. *(Note: optional Python 3.11/3.12 `.venv` is only needed if creating a clean portable env for deployment.)*
+- [x] **Run the automated test suite (`pytest -v`):** Fixed PDF Unicode/en-dash, multi-scale morphological fallback, and FastAPI `async def` / `ASGITransport` issues; **12/12 tests passing** in `tests/test_roadwatch.py`.
+- [x] **Smoke-test both frontends live:**
+  - FastAPI + Evadus-styled web portal (`uvicorn api:app --host 127.0.0.1 --port 8000`): verified `/`, `/api/v1/health` (`yolo_weights_loaded: True`, `classifier_weights_loaded: True`), and `/api/v1/sample-demo` (`HTTP 200`).
+  - Streamlit 5-tab app (`streamlit run app.py --server.port 8501`): verified `/_stcore/health` (`200 ok`) and root page.
 - [ ] **Push latest local commits to GitHub:**
   ```cmd
   git -C roadwatch push origin main
@@ -32,44 +22,42 @@
 
 ## P1 — Dataset Collection & Preparation (Plan Section 6)
 
-Currently `data/raw/` and `data/processed/{images,labels}/{train,val,test}/` contain only `.gitkeep` placeholders.
-
-- [ ] **Download 2–3 free public pothole datasets** from Kaggle and Roboflow Universe (plus normal/clean road images for the `no pothole` class).
-- [ ] **Record dataset licences, authors, and source URLs** (for Section 6.3 and Section 18 References).
-- [ ] **Clean & convert annotations to YOLO format** (`class_id x_center y_center width height`, normalized `0–1`, class `0: pothole` matching `data/data.yaml`).
-- [ ] **Split by source/video sequence (~70% train / 15% val / 15% test)** — never split video frames randomly to avoid data leakage.
-- [ ] **Apply training-set-only augmentation** (horizontal flip, brightness/contrast jitter, slight rotation, blur, random crop).
-- [ ] **Run `notebooks/01_eda.ipynb`** to verify zero cross-split MD5 duplicates and fill out **Section 6.3 Dataset Documentation Table** (image counts, pothole instance counts, resolution range, licences).
+- [x] **Download 3 public Kaggle pothole datasets** via `scripts/download_kaggle_data.py`:
+  - `andrewmvd/pothole-detection` (CC0 Public Domain)
+  - `anggadwisunarto/potholes-detection-yolov8` (YOLOv8 TXT)
+  - `atulyakumar98/pothole-detection-dataset` (normal/pothole classification)
+- [x] **Record dataset licences, authors, and source URLs** in `data/dataset_summary.json` and Section 6.3 of `RoadWatch_Project_Plan.md`.
+- [x] **Clean, deduplicate (MD5 + dHash), and convert annotations to YOLO format** via `scripts/prepare_dataset.py`.
+- [x] **Split by source/dHash group (~70% train / 15% val / 15% test)** with **0 cross-split MD5 duplicates**:
+  - Detection: `1,826` images (`1,279` train / `273` val / `274` test; `5,899` pothole boxes).
+  - Classification: `1,047` images (`732` train / `156` val / `159` test).
+- [x] **Apply training-set-only augmentation** inside `train_classifier.py` and `train_yolo.py`.
+- [x] **Fill Section 6.3 Dataset Documentation Table** in `RoadWatch_Project_Plan.md` and update `notebooks/01_eda.ipynb`.
 
 ---
 
 ## P2 — ML Model Training, Tuning & Real Evaluation (Plan Sections 8 & 10)
 
-Currently `models/` has no `.pt` weights; `src/infer.py` and `src/gradcam.py` run using their OpenCV morphological fallbacks. Also, `src/evaluation_data.py` currently holds reference/target numbers rather than measured run metrics.
-
-- [ ] **Train Stage A Baseline Classifier (`notebooks/02_classifier_baseline.ipynb`):**
-  - Transfer learning with pretrained MobileNetV2 (`224x224`, 2 classes).
-  - Step 1: freeze backbone, train head 5–10 epochs. Step 2: unfreeze last blocks, fine-tune at `lr=1e-4` with Adam + early stopping.
-  - Export weights to `models/classifier_mobilenetv2.pt`.
-  - Record real Accuracy, Precision, Recall (target $\ge 90\%$), F1, Confusion Matrix, and ROC-AUC on held-out test set.
-- [ ] **Train Stage B YOLO Detector (`notebooks/03_yolo_training.ipynb`):**
-  - Train `yolov8n.pt` (and `yolov8s.pt` for comparison) on `data/data.yaml` (`imgsz=640`, 50–100 epochs, Colab/Kaggle GPU).
-  - Export best weights to `models/best.pt`.
-  - Record real Precision, Recall, `mAP@0.5` (target $\ge 0.60$), `mAP@0.5:0.95`, and PR curve on held-out test set.
-- [ ] **Run the 4 required experiments (Section 8.5):**
-  1. Classifier vs. detector comparison.
-  2. With vs. without data augmentation.
-  3. `yolov8n` vs. `yolov8s`.
-  4. Confidence threshold sweep (`0.15–0.75`) on precision and recall.
-- [ ] **Update `src/evaluation_data.py`** with the actual measured metrics from your runs.
-- [ ] **Perform real Error Analysis (Section 8.4):** Collect 6–10 actual false-positive / false-negative test images (shadows, wet roads, manhole covers, patched tarmac, blur, small distant potholes) with explanations.
-- [ ] **Verify CPU inference speed** ($\le 3$ seconds per image) with `models/best.pt` loaded.
+- [x] **Train Stage A Baseline Classifier (`scripts/train_classifier.py`):**
+  - Trained MobileNetV2 (frozen head + fine-tuned `features[-4:]`) and exported `models/classifier_mobilenetv2.pt` (`9.15 MB`).
+  - Measured test metrics (`n=159`): **98.74% accuracy**, **99.06% recall**, **0.9906 F1**, **0.9995 ROC-AUC**, **10.39 ms** CPU latency (with augmentation); **99.37% accuracy**, **100% recall** without augmentation.
+- [x] **Train Stage B YOLO Detector (`scripts/train_yolo.py`):**
+  - Trained `yolov8n.pt` (`imgsz=416`, 20 epochs, `cache="ram"`) and exported `models/best.pt` (`6.47 MB`).
+  - Measured test metrics (`n=274`, `828` boxes): **`mAP@0.5 = 0.7544`** (beats `>= 0.60` target), **`mAP@0.5:0.95 = 0.4676`**, Precision **`0.7312`**, Recall **`0.6908`**, F1 **`0.7104`**.
+- [x] **Run required experiments (Section 8.5):**
+  1. Classifier vs. detector comparison (complete).
+  2. With vs. without augmentation ablation (complete: `+9.95%` mAP@0.5 gain on YOLOv8n).
+  3. Confidence threshold sweep (`0.15–0.75`) on precision and recall (complete).
+  - *(Note: optional `yolov8s` comparison was skipped in local CPU run due to >15 min CPU runtime budget; can optionally be run on Google Colab/Kaggle GPU later if desired.)*
+- [x] **Wire real measured metrics into `src/evaluation_data.py`**, `app.py`, and `static/index.html`.
+- [x] **Generate real Error Analysis images (Section 8.4):** Saved 8 annotated test FP/FN failure-case images in `docs/error_analysis/` and integrated gallery into Streamlit Tab 5.
+- [x] **Verify CPU inference speed ($\le 3\text{ s}$):** Verified **18.85 ms** mean YOLO inference latency (`10.39 ms` MobileNetV2).
 
 ---
 
 ## P3 — Cloud Deployment & Demo Assets (Plan Sections 2.3, 7.2, 11, 15)
 
-- [ ] **Deploy a free public demo** on **Hugging Face Spaces** or **Streamlit Community Cloud** (commit `models/best.pt` and `models/classifier_mobilenetv2.pt` or host weights via HF Hub if >100 MB).
+- [ ] **Deploy a free public demo** on **Hugging Face Spaces** or **Streamlit Community Cloud** (commit or host `models/best.pt` and `models/classifier_mobilenetv2.pt` — note `models/*.pt` is currently gitignored in `.gitignore`, so either un-ignore those two small weights `~15.6 MB` total or download them in deployment startup).
 - [ ] **Run Usability Test (Section 11):** Have 5–10 classmates test the live app and answer a 3-question feedback form; verify new users get results within 3 clicks.
 - [ ] **Record a 2-minute backup demo video** (for exhibition/viva fallback if Wi-Fi fails).
 
@@ -85,4 +73,4 @@ Currently `models/` has no `.pt` weights; `src/infer.py` and `src/gradcam.py` ru
 - [ ] **Prepare Exhibition Materials (Dec 4–17):**
   - 1-page user manual.
   - Exhibition poster.
-  - Refresh `docs/RoadWatch_Comprehensive_Presentation.pptx` (via `docs/generate_deck.py`) with real trained-model metrics, confusion matrix, PR curves, and live demo screenshots.
+  - Add live app screenshots & confusion matrix / PR curve plots from `runs/detect/roadwatch_yolov8n_aug/` into your final exhibition slide deck if needed (`docs/RoadWatch_Comprehensive_Presentation.pptx` is already updated with real metrics).

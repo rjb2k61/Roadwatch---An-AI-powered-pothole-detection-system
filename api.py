@@ -16,6 +16,7 @@ Exposes:
 
 import base64
 import io
+from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
@@ -23,7 +24,7 @@ import cv2
 import numpy as np
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from PIL import Image
 from pydantic import BaseModel
@@ -49,6 +50,13 @@ from src.urgency import estimate_repair_area_and_cost, get_urgency_tier
 
 STATIC_DIR = Path(__file__).parent / "static"
 
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    init_db()
+    seed_demo_inspections_if_empty()
+    yield
+
+
 app = FastAPI(
     title="RoadWatch API — Deep Learning Pothole Detection & Severity Engine",
     description=(
@@ -57,6 +65,7 @@ app = FastAPI(
         "Stage C severity & repair priority scoring, privacy redaction, and municipal SQLite logging."
     ),
     version="1.1.0",
+    lifespan=lifespan,
 )
 
 app.add_middleware(
@@ -239,23 +248,17 @@ def _run_analysis_pipeline(
     )
 
 
-@app.on_event("startup")
-def on_startup() -> None:
-    init_db()
-    seed_demo_inspections_if_empty()
-
-
 @app.get("/", include_in_schema=False)
-def serve_web_portal():
+async def serve_web_portal():
     """Serve the Evadus-styled RoadWatch web UI."""
     index_file = STATIC_DIR / "index.html"
     if not index_file.exists():
         return JSONResponse({"message": "RoadWatch API active. Visit /docs for Swagger UI."})
-    return FileResponse(str(index_file))
+    return HTMLResponse(index_file.read_text(encoding="utf-8"))
 
 
 @app.get("/api/v1/health")
-def health_check() -> Dict[str, Any]:
+async def health_check() -> Dict[str, Any]:
     """Return service status and active ML backend details."""
     service = get_model_service()
     return {
@@ -315,7 +318,7 @@ async def analyze_road_image(
 
 
 @app.post("/api/v1/sample-demo", response_model=AnalyzeResponse)
-def run_sample_demo(
+async def run_sample_demo(
     conf_threshold: float = Form(0.35),
     apply_privacy_blur: bool = Form(True),
     save_to_db: bool = Form(False),
@@ -341,7 +344,7 @@ def run_sample_demo(
 
 
 @app.get("/api/v1/benchmarks")
-def get_benchmarks() -> Dict[str, Any]:
+async def get_benchmarks() -> Dict[str, Any]:
     """Return Section 8 evaluation comparison tables and error analysis taxonomy."""
     return {
         "model_comparison": get_model_comparison_df().to_dict(orient="records"),
@@ -351,21 +354,21 @@ def get_benchmarks() -> Dict[str, Any]:
 
 
 @app.get("/api/v1/inspections")
-def get_logged_inspections(limit: int = 100) -> Dict[str, Any]:
+async def get_logged_inspections(limit: int = 100) -> Dict[str, Any]:
     """Retrieve logged municipal road inspections ordered by priority score descending."""
     records = list_inspections(limit=limit)
     return {"count": len(records), "inspections": records}
 
 
 @app.post("/api/v1/inspections/seed")
-def seed_inspections() -> Dict[str, Any]:
+async def seed_inspections() -> Dict[str, Any]:
     """Seed realistic sample road segment inspections if database is empty."""
     added = seed_demo_inspections_if_empty()
     return {"seeded": added, "total": len(list_inspections())}
 
 
 @app.delete("/api/v1/inspections")
-def clear_inspections() -> Dict[str, str]:
+async def clear_inspections() -> Dict[str, str]:
     """Delete all logged road inspections."""
     delete_all_inspections()
     return {"status": "cleared"}

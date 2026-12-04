@@ -28,7 +28,7 @@ def get_urgency_tier(severity: str, priority_score: float) -> Tuple[str, str, st
         )
     if severity == "Medium" or priority_score >= 30.0:
         return (
-            "Scheduled Maintenance (1–2 Weeks)",
+            "Scheduled Maintenance (1-2 Weeks)",
             "Prioritize in ward maintenance queue; cold-mix or semi-permanent patch repair within 14 days.",
             "#f39c12",
         )

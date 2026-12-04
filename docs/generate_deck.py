@@ -228,10 +228,10 @@ def build_presentation(output_path: str):
     add_header(s5, "Current Progress: Full-Stack Implementation Complete", "4. WHAT HAS BEEN DONE")
 
     built_items = [
-        ("1. Git Repository & Structure", "• Connected to GitHub remote repo.\n• Clean modular architecture adhering to Section 7.5.\n• Automated .gitignore & directory scaffolding.", C_BLUE),
-        ("2. Severity & Urgency Engine", "• Relative area ratio formula (Low <2%, Med 2-8%, High >8%).\n• Priority score (0-100) combining area, count & confidence.\n• Municipal SLA tier (<48h, 1-2 wks) & INR cost estimator.", C_ACCENT),
-        ("3. Explainability & Privacy", "• Grad-CAM visual heatmaps for decision transparency.\n• Automated Haar cascade face & plate redaction (Section 13).\n• Offline OpenCV depression detector fallback.", C_ORANGE),
-        ("4. Full-Stack App & API", "• 5-tab Streamlit web application with 1-click synthetic demo.\n• FastAPI REST service with Swagger UI at /docs.\n• SQLite history persistence & interactive Folium map.", C_GREEN),
+        ("1. Kaggle Data & Leak-Free Split", "• Merged 3 Kaggle datasets (1,826 detection, 1,047 cls images).\n• 5,899 pothole bounding boxes across train/val/test.\n• Verified 0 cross-split MD5 duplicates via dHash/MD5.", C_BLUE),
+        ("2. Trained Two-Stage ML Models", "• Stage A MobileNetV2: 98.74% Acc, 99.06% Recall, 0.9995 AUC.\n• Stage B YOLOv8n: 0.7544 Test mAP@0.5 (+9.95% aug gain).\n• Fast CPU Inference: 18.85 ms (YOLO) + 10.39 ms (CNN).", C_ACCENT),
+        ("3. Severity, XAI & Privacy", "• Grad-CAM heatmaps + 8 real FP/FN error-analysis cases.\n• Automated face & plate redaction (Section 13 Ethics).\n• Municipal SLA tiers (<48h, 1-2 wks) & INR cost estimator.", C_ORANGE),
+        ("4. Verified Full-Stack App & API", "• 5-tab Streamlit UI + FastAPI REST API (Evadus theme).\n• SQLite history persistence & interactive Folium city map.\n• 12/12 pytest + live FastAPI & Streamlit smoke tests passed.", C_GREEN),
     ]
     for i, (title, bullets, col) in enumerate(built_items):
         col_idx = i % 2
@@ -431,10 +431,10 @@ def build_presentation(output_path: str):
     add_header(s10, "Roadmap: What We Are Planning to Do Ahead", "9. PROJECT ROADMAP")
 
     phases = [
-        ("Phase 1: Environment & Pipeline", "Nov 10 – Nov 13", "• Complete Python 3.11/3.12 environment setup with PyTorch & Ultralytics.\n• Download Kaggle & Roboflow datasets into data/raw/.\n• Run 01_eda.ipynb to verify zero cross-split leakage.", C_BLUE),
-        ("Phase 2: Model Training & Tuning", "Nov 14 – Nov 22", "• Train MobileNetV2 head & fine-tune on GPU (Colab/Kaggle).\n• Train YOLOv8n detector on data.yaml for 60 epochs.\n• Tune confidence threshold on validation set (target mAP@0.5 ≥ 0.60).", C_ACCENT),
-        ("Phase 3: Civil Faculty Review", "Nov 23 – Nov 27", "• Present severity formula & repair SLA to civil engineering guide.\n• Calibrate cost per m² based on local PWD/BBMP schedule of rates.\n• Finalize Review 2 presentation & prototype demo.", C_ORANGE),
-        ("Phase 4: Cloud Deploy & Exhibition", "Nov 28 – Dec 9", "• Deploy live demo on Hugging Face Spaces / Streamlit Community Cloud.\n• Generate final documentation report & viva slide deck.\n• Prepare 2-minute backup demo video & exhibition poster.", C_GREEN),
+        ("Phase 1: Data Pipeline [DONE]", "Nov 10 – Nov 13", "• Merged 3 Kaggle datasets (1,826 det / 1,047 cls images).\n• Converted XML/TXT to YOLO format with 0 MD5 leakage.\n• Generated dataset_summary.json & 01_eda.ipynb.", C_BLUE),
+        ("Phase 2: Model Training [DONE]", "Nov 14 – Nov 27", "• MobileNetV2: 98.74% Acc, 99.06% Recall (10.39 ms CPU).\n• YOLOv8n: 0.7544 Test mAP@0.5 (18.85 ms CPU).\n• Ran aug ablation (+9.95% mAP), sweep & 8 error-case visuals.", C_ACCENT),
+        ("Phase 3: Verification & UI [DONE]", "Nov 28 – Dec 4", "• Styled Streamlit & FastAPI with Evadus cyberpunk theme.\n• Wired real JSON metrics & error gallery into UI.\n• Passed 12/12 pytest & live FastAPI/Streamlit smoke tests.", C_ORANGE),
+        ("Phase 4: Deploy & Exhibition", "Dec 4 – Dec 17", "• Deploy live demo on Hugging Face Spaces / Streamlit Cloud.\n• Complete MoRTH stats, literature table & VTU 12-ch report.\n• Record 2-min backup video & finalize exhibition poster.", C_GREEN),
     ]
     for i, (title, dates, desc, col) in enumerate(phases):
         x = Inches(0.8 + i * 3.0)

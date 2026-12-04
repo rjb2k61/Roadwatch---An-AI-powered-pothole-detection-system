@@ -3,7 +3,7 @@
 
 > **A living document tracking the complete conceptual background, system architecture, implemented codebase, mathematical formulations, execution guide, viva preparation, and upcoming roadmap.**
 > 
-> *Last Updated: November 13, 2026*  
+> *Last Updated: December 4, 2026*  
 > *Repository:* [GitHub: Roadwatch---An-AI-powered-pothole-detection-system](https://github.com/rijulbhattacharjee-commits/Roadwatch---An-AI-powered-pothole-detection-system.git)
 
 ---
@@ -67,12 +67,12 @@ Potholes form when monsoon rainwater infiltrates micro-cracks in asphalt road su
 
 ### 3.2 Target Metrics
 
-| Metric | Benchmark Target | Current Engineering Status |
+| Metric | Benchmark Target | Measured Held-Out Test Result |
 |:---|:---:|:---|
-| **Classifier Recall (Pothole)** | $\ge 90\%$ | $93.5\%$ with data augmentation (prioritizing recall to prevent missed hazards) |
-| **Classifier Accuracy** | $\ge 90\%$ | $92.7\%$ on test evaluation benchmarks |
-| **Detector mAP@0.5** | $\ge 0.60$ | $0.794$ (YOLOv8n) / $0.819$ (YOLOv8s) on evaluation benchmarks |
-| **CPU Inference Latency** | $\le 3.0$ seconds | $\approx 35\text{–}80\text{ ms}$ on CPU (well within limits) |
+| **Classifier Recall (Pothole)** | $\ge 90\%$ | **$99.06\%$** (`with_aug`) / **$100.0\%$** (`no_aug`) on `n=159` test split |
+| **Classifier Accuracy** | $\ge 90\%$ | **$98.74\%$** (`with_aug`) / **$99.37\%$** (`no_aug`), ROC-AUC **$0.9995$** |
+| **Detector mAP@0.5** | $\ge 0.60$ | **$0.7544$** (YOLOv8n `+Aug`, `n=274` / `828` boxes) vs **$0.6549$** (`No Aug`) |
+| **CPU Inference Latency** | $\le 3.0$ seconds | **$18.85\text{ ms}$** (YOLOv8n) + **$10.39\text{ ms}$** (MobileNetV2) on CPU |
 | **User Interaction Efficiency** | $\le 3$ clicks | 1-click instant demo + single-click file upload |
 
 ---
@@ -373,3 +373,4 @@ pytest -v
 | **Nov 10, 2026** | `v0.3.2` | Created automated 12-slide widescreen presentation (`docs/RoadWatch_Comprehensive_Presentation.pptx`). |
 | **Nov 10, 2026** | `v1.0.0` | Created master living documentation (`PROJECT_OVERVIEW.md`) with comprehensive mathematical, architectural, and operational details. |
 | **Nov 13, 2026** | `v1.1.0` | Redesigned both Streamlit (`src/ui_theme.py`, `.streamlit/config.toml`) and FastAPI (`static/index.html`, `api.py`) UIs with the Evadus-inspired dark cyberpunk terminal theme, live particle constellation canvas, floating pill navbar, blocky cyan-blue hero, crimson/purple HUD consoles, and 1-click sample demo API. |
+| **Dec 04, 2026** | `v1.2.0` | Downloaded & prepared 3 Kaggle datasets (`1,826` detection images, `5,899` boxes; `1,047` classification images, `0` MD5 leakage); trained Stage A MobileNetV2 (`98.74%` test acc, `99.06%` recall) & Stage B YOLOv8n (`0.7544` test `mAP@0.5`, `+9.95%` aug gain, `18.85 ms` CPU); saved 8 annotated failure cases (`docs/error_analysis/`); wired real JSON metrics into `evaluation_data.py`, `app.py`, & `static/index.html`; fixed PDF Unicode & FastAPI `async def` routes; passed `12/12 pytest` and live FastAPI & Streamlit smoke tests. |

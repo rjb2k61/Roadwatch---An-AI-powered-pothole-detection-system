@@ -110,6 +110,25 @@ def generate_csv_report(
     return df.to_csv(index=False)
 
 
+def _safe_pdf_text(text: str) -> str:
+    """Sanitize Unicode characters for Helvetica/Latin-1 PDF core fonts."""
+    replacements = {
+        "\u2013": "-",
+        "\u2014": "-",
+        "\u2018": "'",
+        "\u2019": "'",
+        "\u201c": '"',
+        "\u201d": '"',
+        "₹": "INR ",
+        "²": "^2",
+        "≥": ">=",
+        "≤": "<=",
+    }
+    for src_ch, dst_ch in replacements.items():
+        text = text.replace(src_ch, dst_ch)
+    return text.encode("latin-1", errors="replace").decode("latin-1")
+
+
 def generate_pdf_report(
     summary: SeveritySummary,
     source_name: str = "uploaded_image.jpg",
@@ -127,6 +146,7 @@ def generate_pdf_report(
     urgency SLA tier and indicative repair cost.
     """
     from fpdf import FPDF
+    from fpdf.enums import XPos, YPos
 
     timestamp = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
     tier_label, recommended_action, _ = get_urgency_tier(
@@ -145,8 +165,9 @@ def generate_pdf_report(
     pdf.cell(
         0,
         12,
-        "  RoadWatch - Municipal Pothole Inspection & Priority Report",
-        ln=True,
+        _safe_pdf_text("  RoadWatch - Municipal Pothole Inspection & Priority Report"),
+        new_x=XPos.LMARGIN,
+        new_y=YPos.NEXT,
         fill=True,
     )
     pdf.set_text_color(0, 0, 0)
@@ -154,85 +175,110 @@ def generate_pdf_report(
     pdf.cell(
         0,
         6,
-        f"Generated: {timestamp}  |  Source: {source_name}  |  Road: {road_name} ({ward_name})",
-        ln=True,
+        _safe_pdf_text(f"Generated: {timestamp}  |  Source: {source_name}  |  Road: {road_name} ({ward_name})"),
+        new_x=XPos.LMARGIN,
+        new_y=YPos.NEXT,
     )
     pdf.ln(3)
 
     # 1. Executive Summary & Engineering Assessment
     pdf.set_font("Helvetica", "B", 12)
-    pdf.cell(0, 7, "1. Executive Summary & Repair Prioritization", ln=True)
+    pdf.cell(
+        0,
+        7,
+        _safe_pdf_text("1. Executive Summary & Repair Prioritization"),
+        new_x=XPos.LMARGIN,
+        new_y=YPos.NEXT,
+    )
     pdf.set_font("Helvetica", "", 10)
 
     pdf.cell(
         95,
         6,
-        f"Image Resolution: {summary.image_width} x {summary.image_height} px",
+        _safe_pdf_text(f"Image Resolution: {summary.image_width} x {summary.image_height} px"),
         border=0,
     )
     pdf.cell(
         95,
         6,
-        f"Total Potholes Detected: {summary.pothole_count}",
+        _safe_pdf_text(f"Total Potholes Detected: {summary.pothole_count}"),
         border=0,
-        ln=True,
+        new_x=XPos.LMARGIN,
+        new_y=YPos.NEXT,
     )
     pdf.cell(
         95,
         6,
-        f"Affected Road Area Ratio: {summary.total_area_ratio * 100:.2f}%",
-        border=0,
-    )
-    pdf.cell(
-        95,
-        6,
-        f"Overall Severity Rating: {summary.overall_severity}",
-        border=0,
-        ln=True,
-    )
-    pdf.cell(
-        95,
-        6,
-        f"Repair Priority Score: {summary.priority_score:.1f} / 100.0",
+        _safe_pdf_text(f"Affected Road Area Ratio: {summary.total_area_ratio * 100:.2f}%"),
         border=0,
     )
     pdf.cell(
         95,
         6,
-        f"Urgency SLA Tier: {tier_label}",
+        _safe_pdf_text(f"Overall Severity Rating: {summary.overall_severity}"),
         border=0,
-        ln=True,
+        new_x=XPos.LMARGIN,
+        new_y=YPos.NEXT,
     )
     pdf.cell(
         95,
         6,
-        f"Indicative Damaged Surface: ~{est_sqm:.2f} sq.m",
+        _safe_pdf_text(f"Repair Priority Score: {summary.priority_score:.1f} / 100.0"),
         border=0,
     )
     pdf.cell(
         95,
         6,
-        f"Indicative Patching Cost: INR {est_cost:,.0f}",
+        _safe_pdf_text(f"Urgency SLA Tier: {tier_label}"),
         border=0,
-        ln=True,
+        new_x=XPos.LMARGIN,
+        new_y=YPos.NEXT,
+    )
+    pdf.cell(
+        95,
+        6,
+        _safe_pdf_text(f"Indicative Damaged Surface: ~{est_sqm:.2f} sq.m"),
+        border=0,
+    )
+    pdf.cell(
+        95,
+        6,
+        _safe_pdf_text(f"Indicative Patching Cost: INR {est_cost:,.0f}"),
+        border=0,
+        new_x=XPos.LMARGIN,
+        new_y=YPos.NEXT,
     )
 
     if classifier_prob is not None or inference_time_ms is not None:
         prob_str = f"{classifier_prob * 100:.1f}%" if classifier_prob is not None else "N/A"
         time_str = f"{inference_time_ms:.1f} ms" if inference_time_ms is not None else "N/A"
-        pdf.cell(95, 6, f"Stage A Classifier Confidence: {prob_str}", border=0)
-        pdf.cell(95, 6, f"Inference Latency: {time_str}", border=0, ln=True)
+        pdf.cell(95, 6, _safe_pdf_text(f"Stage A Classifier Confidence: {prob_str}"), border=0)
+        pdf.cell(
+            95,
+            6,
+            _safe_pdf_text(f"Inference Latency: {time_str}"),
+            border=0,
+            new_x=XPos.LMARGIN,
+            new_y=YPos.NEXT,
+        )
 
     if gps_coords:
         pdf.cell(
             0,
             6,
-            f"Geotagged Coordinates: Lat {gps_coords['latitude']}, Lon {gps_coords['longitude']}",
-            ln=True,
+            _safe_pdf_text(f"Geotagged Coordinates: Lat {gps_coords['latitude']}, Lon {gps_coords['longitude']}"),
+            new_x=XPos.LMARGIN,
+            new_y=YPos.NEXT,
         )
 
     pdf.set_font("Helvetica", "B", 10)
-    pdf.cell(0, 6, f"Recommended Civil Action: {recommended_action}", ln=True)
+    pdf.cell(
+        0,
+        6,
+        _safe_pdf_text(f"Recommended Civil Action: {recommended_action}"),
+        new_x=XPos.LMARGIN,
+        new_y=YPos.NEXT,
+    )
     pdf.ln(3)
 
     # 2. Embedded Visual Evidence (Annotated Detector + Grad-CAM)
@@ -240,7 +286,13 @@ def generate_pdf_report(
     try:
         if annotated_rgb is not None:
             pdf.set_font("Helvetica", "B", 12)
-            pdf.cell(0, 7, "2. Visual Evidence (YOLOv8 Detection & Grad-CAM Explainability)", ln=True)
+            pdf.cell(
+                0,
+                7,
+                _safe_pdf_text("2. Visual Evidence (YOLOv8 Detection & Grad-CAM Explainability)"),
+                new_x=XPos.LMARGIN,
+                new_y=YPos.NEXT,
+            )
             y_start = pdf.get_y()
 
             fd1, path1 = tempfile.mkstemp(suffix=".jpg")
@@ -272,17 +324,29 @@ def generate_pdf_report(
 
     # 3. Per-Pothole Table
     pdf.set_font("Helvetica", "B", 12)
-    pdf.cell(0, 7, "3. Per-Pothole Bounding Box Breakdown", ln=True)
+    pdf.cell(
+        0,
+        7,
+        _safe_pdf_text("3. Per-Pothole Bounding Box Breakdown"),
+        new_x=XPos.LMARGIN,
+        new_y=YPos.NEXT,
+    )
 
     if not summary.detections:
         pdf.set_font("Helvetica", "I", 10)
-        pdf.cell(0, 7, "No potholes detected above the selected confidence threshold.", ln=True)
+        pdf.cell(
+            0,
+            7,
+            _safe_pdf_text("No potholes detected above the selected confidence threshold."),
+            new_x=XPos.LMARGIN,
+            new_y=YPos.NEXT,
+        )
     else:
         pdf.set_font("Helvetica", "B", 9)
         col_widths = [16, 62, 32, 40, 36]
         headers = ["ID", "Bounding Box (x1,y1,x2,y2)", "Confidence", "Area Ratio (%)", "Severity"]
         for width, header in zip(col_widths, headers):
-            pdf.cell(width, 7, header, border=1, align="C")
+            pdf.cell(width, 7, _safe_pdf_text(header), border=1, align="C")
         pdf.ln()
 
         pdf.set_font("Helvetica", "", 9)
@@ -296,7 +360,7 @@ def generate_pdf_report(
                 d.severity,
             ]
             for width, val in zip(col_widths, row):
-                pdf.cell(width, 6, val, border=1, align="C")
+                pdf.cell(width, 6, _safe_pdf_text(val), border=1, align="C")
             pdf.ln()
 
     pdf.ln(5)
@@ -304,9 +368,11 @@ def generate_pdf_report(
     pdf.multi_cell(
         0,
         4.5,
-        "Disclaimer: This report is generated by RoadWatch (VTU 1BCP308 Community/Societal Project) "
-        "for decision support. Relative severity and indicative patching costs depend on camera angle "
-        "and distance. Field verification by a qualified civil engineer must confirm repair scope.",
+        _safe_pdf_text(
+            "Disclaimer: This report is generated by RoadWatch (VTU 1BCP308 Community/Societal Project) "
+            "for decision support. Relative severity and indicative patching costs depend on camera angle "
+            "and distance. Field verification by a qualified civil engineer must confirm repair scope."
+        ),
     )
 
     out = pdf.output()

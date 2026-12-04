@@ -18,7 +18,7 @@ from src.severity import SeveritySummary
 from src.urgency import estimate_repair_area_and_cost, get_urgency_tier
 
 
-DEFAULT_DB_PATH = Path("data/roadwatch_history.db")
+DEFAULT_DB_PATH = Path(__file__).resolve().parent.parent / "data" / "roadwatch_history.db"
 
 
 def init_db(db_path: Path = DEFAULT_DB_PATH) -> None:

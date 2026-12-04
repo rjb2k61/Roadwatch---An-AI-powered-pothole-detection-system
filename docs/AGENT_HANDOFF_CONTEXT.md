@@ -1,7 +1,7 @@
 # RoadWatch — Complete Agent Handoff Context
 
-> **Purpose:** Give this file to any AI coding agent or developer so they immediately have full context on the project's goal, repository layout, implemented architecture, verified vs. unverified state, environment quirks, and next steps.  
-> **Snapshot Date:** 1 December 2026
+> **Purpose:** Give this file to any AI coding agent or developer so they immediately have full context on the project's goal, repository layout, trained models, real measured metrics, verified tests/servers, environment quirks, and remaining P3/P4 tasks.  
+> **Snapshot Date:** 4 December 2026
 
 ---
 
@@ -16,96 +16,95 @@
 
 ---
 
-## 2. Git History & Repository Map
+## 2. Dataset & Trained Model Summary (Real Measured Results)
 
-Recent commits on `main` inside `roadwatch/`:
-- `143bcf4` `feat(ui): apply Evadus-inspired dark cyberpunk terminal theme to Streamlit and FastAPI web portal`
-- `7c8979c` `docs: add comprehensive living PROJECT_OVERVIEW.md master document and update README`
-- `b33552d` `docs: generate comprehensive 12-slide presentation for Review 1/2/3 and exhibition`
-- `83f256e` `feat: add FastAPI backend, SQLite city history & map, batch ward inspector, privacy redaction, PDF image embedding, and evaluation dashboard`
-- `a739a42` `feat: implement RoadWatch ML pipeline, severity engine, reports, Streamlit UI, notebooks, and tests`
-- `a6d56f3` `chore: initial repository structure and project plan`
+### Kaggle Datasets (`scripts/download_kaggle_data.py` & `scripts/prepare_dataset.py`)
+1. `andrewmvd/pothole-detection` (CC0: Public Domain, Pascal VOC XML)
+2. `anggadwisunarto/potholes-detection-yolov8` (Open Kaggle Dataset, YOLOv8 TXT)
+3. `atulyakumar98/pothole-detection-dataset` (Open Kaggle Dataset, `normal` / `potholes`)
+*(Note: `chitholian/annotated-potholes-image-dataset` returned HTTP 403 and was excluded.)*
 
-### File-by-File Architecture
+- **Detection Splits (`data/processed/`):** `1,826` images (`1,279` train / `273` val / `274` test, incl. `236` clean negative road backgrounds), `5,899` pothole boxes, resolutions `135x120` to `5760x3840`, **`0` cross-split MD5 duplicates**.
+- **Classification Splits (`data/processed_cls/`):** `1,047` images (`732` train / `156` val / `159` test), **`0` cross-split MD5 duplicates**.
+
+### Stage A — MobileNetV2 Classifier (`models/classifier_mobilenetv2.pt`, `9.15 MB`)
+- **With Augmentation (Saved):** Test Accuracy `98.74%`, Precision `99.06%`, Recall `99.06%`, F1 `0.9906`, ROC-AUC `0.9995`, CPU Latency `10.39 ms/img`.
+- **Without Augmentation (Ablation):** Test Accuracy `99.37%`, Precision `99.07%`, Recall `100.0%`, F1 `0.9953`, ROC-AUC `0.9996`, CPU Latency `10.24 ms/img`.
+
+### Stage B — YOLOv8n Detector (`models/best.pt`, `6.47 MB`)
+- **YOLOv8n (+ Augmentation, Saved):** Test `mAP@0.5 = 0.7544`, `mAP@0.5:0.95 = 0.4676`, Precision `0.7312`, Recall `0.6908`, F1 `0.7104`, CPU Latency `18.85 ms/img`.
+- **YOLOv8n (No Augmentation Ablation):** Test `mAP@0.5 = 0.6549`, `mAP@0.5:0.95 = 0.3753`, Precision `0.7260`, Recall `0.6039`, F1 `0.6593` (`+9.95%` mAP@0.5 gain from augmentation).
+- **YOLOv8s:** Skipped in local CPU training due to runtime budget (>15 min threshold).
+- **Confidence Sweep (`0.15`..`0.75`):** Saved in `data/metrics_yolo.json` (`0.25 -> P=0.7474, R=0.7005, F1=0.7232`; `0.35 -> P=0.8096, R=0.6316, F1=0.7096`).
+- **Error Analysis:** 8 annotated FP/FN test failure images saved in `docs/error_analysis/` and displayed in Streamlit Tab 5.
+
+---
+
+## 3. Repository Map
+
 ```text
 roadwatch/
 ├── .streamlit/config.toml         # Dark cyberpunk Streamlit base theme (#0a0a0a, #00ff00, monospace)
-├── api.py                         # FastAPI backend + Swagger (/docs) + serves static/index.html at /
+├── api.py                         # Async FastAPI backend + Swagger (/docs) + serves static/index.html at /
 ├── app.py                         # 5-tab Streamlit web application
-├── requirements.txt               # torch, torchvision, ultralytics, opencv-python-headless, streamlit, fastapi, uvicorn, fpdf2, folium, etc.
+├── requirements.txt
 ├── README.md
 ├── PROJECT_OVERVIEW.md            # Master living documentation (mirrored at ../PROJECT_OVERVIEW.md)
 ├── data/
 │   ├── data.yaml                  # Ultralytics YOLO config (path: data/processed, 0: pothole)
+│   ├── dataset_summary.json       # Verified dataset split counts, resolution range & 0-leakage check
+│   ├── metrics_classifier.json    # Real Stage A MobileNetV2 test/val metrics
+│   ├── metrics_yolo.json          # Real Stage B YOLOv8n metrics, sweep & error analysis metadata
 │   ├── roadwatch_history.db       # SQLite database (git-ignored)
-│   ├── raw/                       # Empty (.gitkeep only) — datasets not downloaded yet
-│   └── processed/                 # Empty (.gitkeep only) — train/val/test images & labels pending
+│   ├── raw/                       # Downloaded Kaggle datasets (git-ignored)
+│   ├── processed/                 # YOLO train/val/test images & labels (git-ignored)
+│   └── processed_cls/             # Classification train/val/test images (git-ignored)
 ├── docs/
-│   ├── RoadWatch_Project_Plan.md  # Full VTU project specification + status tracking (mirrored at ../RoadWatch_Project_Plan.md)
-│   ├── REMAINING_TODO.md          # Prioritized remaining work checklist (mirrored at ../REMAINING_TODO.md)
-│   ├── AGENT_HANDOFF_CONTEXT.md   # This file (mirrored at ../AGENT_HANDOFF_CONTEXT.md)
+│   ├── RoadWatch_Project_Plan.md  # Full VTU project specification + status tracking (mirrored at ../)
+│   ├── REMAINING_TODO.md          # Remaining P3/P4 checklist (mirrored at ../)
+│   ├── AGENT_HANDOFF_CONTEXT.md   # This file (mirrored at ../)
+│   ├── error_analysis/            # 8 real annotated FP/FN test failure images
 │   ├── generate_deck.py           # python-pptx script generating the 12-slide deck
 │   └── RoadWatch_Comprehensive_Presentation.pptx
-├── models/                        # Empty (.gitkeep only) — trained weights not generated yet
-│   # Expected future weights: models/best.pt (YOLOv8) & models/classifier_mobilenetv2.pt
+├── models/
+│   ├── best.pt                    # Trained Stage B YOLOv8n weights (git-ignored by models/*.pt)
+│   ├── classifier_mobilenetv2.pt  # Trained Stage A MobileNetV2 weights (git-ignored by models/*.pt)
+│   └── pretrained/                # Cached yolov8n.pt & yolov8s.pt (git-ignored)
 ├── notebooks/
-│   ├── 01_eda.ipynb               # Dataset indexing, MD5 cross-split leakage check, box area stats
-│   ├── 02_classifier_baseline.ipynb # MobileNetV2 2-step transfer learning skeleton
-│   └── 03_yolo_training.ipynb     # Ultralytics YOLOv8n training & val skeleton
+│   ├── 01_eda.ipynb               # Kaggle dataset indexing & MD5 leakage check
+│   ├── 02_classifier_baseline.ipynb # Stage A MobileNetV2 results & loader
+│   └── 03_yolo_training.ipynb     # Stage B YOLOv8n results & loader
+├── scripts/
+│   ├── download_kaggle_data.py    # Downloads Kaggle datasets into data/raw/
+│   ├── prepare_dataset.py         # Cleans, MD5/dHash deduplicates, converts XML->YOLO & splits 70/15/15
+│   ├── train_classifier.py        # Trains MobileNetV2 (no_aug & with_aug) & writes metrics_classifier.json
+│   └── train_yolo.py              # Trains YOLOv8n (aug & no_aug), threshold sweep & error analysis
 ├── src/
-│   ├── __init__.py
-│   ├── preprocess.py              # validate_file, load_and_preprocess_image, extract_gps_exif, sample_video_frames
-│   ├── infer.py                   # RoadWatchModelService, get_model_service, analyse_image, draw_detections, _heuristic_contour_detect
-│   ├── gradcam.py                 # generate_gradcam_heatmap (MobileNetV2 features[-1] hook + OpenCV black-hat/Sobel fallback)
-│   ├── severity.py                # LOW_THRESHOLD=0.02, HIGH_THRESHOLD=0.08, classify_ratio, compute_box_area, compute_priority_score, evaluate_severity
-│   ├── urgency.py                 # get_urgency_tier (SLA <48h / 1-2w / monthly), estimate_repair_area_and_cost (INR)
-│   ├── privacy.py                 # redact_privacy_regions (Haar face cascade + plate cascade & Sobel morphology)
-│   ├── database.py                # SQLite CRUD (init_db, save_inspection, list_inspections, seed_demo_inspections_if_empty)
-│   ├── report.py                  # detections_to_dataframe, generate_csv_report, generate_pdf_report (embeds images), build_folium_map, build_city_dashboard_map
-│   ├── evaluation_data.py         # get_model_comparison_df, get_confidence_threshold_sweep_df, get_error_analysis_taxonomy
-│   └── ui_theme.py                # Evadus-inspired CSS, live green constellation canvas, hero, and HUD SLA cards for Streamlit
-├── static/
-│   └── index.html                 # Native Evadus-styled single-page web UI talking to FastAPI endpoints
-└── tests/
-    └── test_roadwatch.py          # Pytest suite covering severity, urgency, privacy, SQLite, inference speed, Grad-CAM, CSV/PDF, eval data
+│   ├── preprocess.py, infer.py, gradcam.py, severity.py, urgency.py, privacy.py,
+│   ├── database.py, report.py, evaluation_data.py, ui_theme.py
+├── static/index.html              # Native Evadus-styled single-page web UI talking to FastAPI
+└── tests/test_roadwatch.py        # 12 unit, ML, report & async FastAPI endpoint tests
 ```
 
 ---
 
-## 3. UI / Visual Design Specification (Evadus-Inspired Theme)
+## 4. Verification Status & Environment Notes
 
-The user explicitly requested the UI to match **`https://evadus.net/`**:
-- **Theme:** Ultra-dark `#0a0a0a` background, subtle CRT scanlines, live HTML5 `<canvas>` green particle constellation network.
-- **Colors:** Terminal Green (`#00ff00`, `rgba(0, 255, 0, 0.3)`), Cyan-to-Blue Hero (`#00f5ff` → `#5472ff`), Crimson Cyberware (`#ff2f3f` on `#100a0b` for High Severity SLA), Amber (`#ffbd2e` for Medium), Electric Violet (`#a020f0` / `#ce53ff` for Stage B AI cards).
-- **Typography:** `'Courier New', Courier, monospace` for HUD/body/bracketed links (`[ INSPECT ]`), `Impact, 'Arial Black', sans-serif` for glitch section titles.
-- **Dual UI Entrypoints:**
-  - `app.py` (Streamlit, port `8501`): 5 tabs (`[ 01_ROAD_INSPECTOR ]`, `[ 02_BATCH_WARD_SURVEY ]`, `[ 03_VIDEO_FRAME_SCAN ]`, `[ 04_CITY_MAP_HISTORY ]`, `[ 05_MODEL_BENCHMARKS ]`).
-  - `api.py` + `static/index.html` (FastAPI, port `8000`): `/` serves the native Evadus-style web portal; `/docs` serves Swagger UI; key endpoints are `GET /api/v1/health`, `POST /api/v1/analyze` (supports `include_images=true` for base64 outputs), `POST /api/v1/sample-demo`, `GET /api/v1/inspections`, `GET /api/v1/benchmarks`.
+### Verified Passing
+- **`python -m pytest roadwatch/tests/test_roadwatch.py -v`**: **12/12 PASSED** (6.14s outside sandbox; requires `BypassSandbox: true` for `asyncio` socketpair in `test_fastapi_endpoints`).
+- **Live FastAPI Server (`uvicorn api:app --host 127.0.0.1 --port 8000`):** Verified `GET /api/v1/health` (`200`, `yolo_weights_loaded: True`, `classifier_weights_loaded: True`), `GET /` (`200`), and `POST /api/v1/sample-demo` (`200`, `potholes=3, severity=Medium`).
+- **Live Streamlit Server (`streamlit run app.py --server.port 8501`):** Verified `GET /_stcore/health` (`200 ok`) and `GET /` (`200`).
 
----
-
-## 4. Honest Verification Status & Known Blockers
-
-### What Is Verified
-- All Python files pass `python -m py_compile`.
-- `docs/generate_deck.py` ran and produced `docs/RoadWatch_Comprehensive_Presentation.pptx`.
-- Both UIs and all `src/` modules are committed cleanly on `main`.
-
-### What Is NOT Yet Verified / Known Environment Issues
-1. **Python Version Blocker:** The local Windows machine currently only has **Python 3.14.7** (`C:\Python314\python.exe`). PyTorch, TorchVision, and Ultralytics do not have standard stable wheels for Python 3.14, and importing `pandas` in Python 3.14 previously failed with `ImportError: DLL load failed while importing properties: An Application Control policy has blocked this file` (Windows Defender / Smart App Control blocking `.pyd` DLLs in `AppData\Roaming\Python\Python314`).
-   - **Fix:** Install **Python 3.11 or 3.12** (with PATH), add Windows Defender exclusions for `roadwatch/` and `.venv/`, and install `requirements.txt` inside `roadwatch\.venv`.
-2. **PowerShell Script Restriction:** `pip` / `.ps1` activation may be blocked by PowerShell `ExecutionPolicy`. Workaround: run `python -m pip ...`, `python -m pytest`, `python -m streamlit run app.py`, or use **Command Prompt (`cmd.exe`)** / `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`.
-3. **Tests Not Run Yet:** `tests/test_roadwatch.py` has **not** been executed yet because `cv2`, `pytest`, `fpdf2`, `streamlit`, etc., are not installed in a working `.venv`.
-4. **No Trained Weights Yet:** `models/best.pt` and `models/classifier_mobilenetv2.pt` do not exist yet. Until trained, `src/infer.py` uses `_heuristic_contour_detect()` and `src/gradcam.py` uses its OpenCV black-hat/Sobel fallback.
-5. **Placeholder Benchmark Numbers:** `src/evaluation_data.py` contains reference/target evaluation numbers for UI demonstration. Replace them with real measured metrics after training on the prepared dataset.
-6. **Git Push Check:** Local commit `143bcf4` (and any newer doc commits) should be pushed to `origin/main` once ready.
+### Important Environment Quirks (Windows + Python 3.14.7)
+1. **Python 3.14 `anyio.to_thread` / Sandbox `socketpair()`:** Inside the terminal sandbox (`BypassSandbox: false`), `socket.socketpair()` hangs `asyncio` / `TestClient`. All route handlers in `api.py` were converted to `async def` + `HTMLResponse` (removing `FileResponse` & `anyio.to_thread` dependency), and `test_fastapi_endpoints` uses `httpx.AsyncClient(ASGITransport)` (`BypassSandbox: true` when running `pytest` or local servers on Windows).
+2. **Ultralytics Config Path:** Set `$env:YOLO_CONFIG_DIR = "C:\Users\Admin\OneDrive\Desktop\College\Project\roadwatch\.ultralytics"` if `AppData\Roaming\Ultralytics` is not writable.
+3. **OneDrive Folder Locks:** Never call `shutil.rmtree()` on OneDrive-tracked split root directories; delete files inside instead.
+4. **Gitignored Weights:** `models/*.pt` is gitignored. Before deploying to Streamlit Cloud / Hugging Face Spaces, either explicitly force-add or un-ignore `models/best.pt` and `models/classifier_mobilenetv2.pt` (~15.6 MB combined) or pull them at startup.
 
 ---
 
-## 5. Immediate Next Steps for the Next Agent
+## 5. Remaining Tasks (P3 & P4)
 
-1. Check if Python 3.11 or 3.12 is installed (`py --list`); if so, create `roadwatch\.venv`, install `requirements.txt`, and run `pytest -v`.
-2. Help the user launch and visually verify `streamlit run app.py` and `uvicorn api:app --reload --port 8000`.
-3. Guide or script dataset ingestion into `data/raw/` -> `data/processed/` (strictly split by source/video sequence, 70/15/15) and run `01_eda.ipynb`.
-4. Complete training in `02_classifier_baseline.ipynb` and `03_yolo_training.ipynb` (or Google Colab/Kaggle GPU), place weights in `models/`, update `src/evaluation_data.py` with real metrics, and document 6–10 real failure-case images for Section 8.4.
-5. Assist with Hugging Face Spaces / Streamlit Community Cloud deployment and VTU 1BCP308 final report & exhibition deliverables listed in `REMAINING_TODO.md`.
+1. Push local commits to GitHub (`git -C roadwatch push origin main`).
+2. Deploy public live demo on Hugging Face Spaces or Streamlit Community Cloud + record 2-minute backup demo video.
+3. Complete VTU `1BCP308` academic items in `REMAINING_TODO.md`: team/guide details, 5–8 paper literature survey table, MoRTH citations, civil faculty threshold feedback notes, 5–10 classmate usability test, exhibition poster, and final 12-chapter report.

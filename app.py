@@ -22,6 +22,7 @@ from src.database import (
 )
 from src.evaluation_data import (
     get_confidence_threshold_sweep_df,
+    get_error_analysis_examples,
     get_error_analysis_taxonomy,
     get_model_comparison_df,
 )
@@ -623,12 +624,29 @@ def main():
         with sc2:
             st.dataframe(sweep_df, use_container_width=True, hide_index=True)
             st.caption(
-                "**Why 0.35 is default:** Recall (`0.81`) is prioritized over precision (`0.80`) because missing a dangerous pothole is more harmful than a false alarm (Section 8.3)."
+                "**Threshold Trade-off:** `0.25` balances Recall (`0.70`) and Precision (`0.75`, peak F1 `0.72`); `0.35` raises Precision (`0.81`) while keeping Recall (`0.63`) high."
             )
 
         st.markdown("#### 3. Error Analysis Taxonomy & Engineering Mitigations (Section 8.4)")
         err_df = pd.DataFrame(get_error_analysis_taxonomy())
         st.dataframe(err_df, use_container_width=True, hide_index=True)
+
+        err_examples = get_error_analysis_examples()
+        if err_examples:
+            st.markdown("#### 4. Real Held-Out Test Failure Cases (Green = Ground Truth, Red = YOLOv8n Pred)")
+            repo_root = Path(__file__).resolve().parent
+            cols = st.columns(2)
+            for idx, item in enumerate(err_examples[:6]):
+                img_file = repo_root / str(item["saved_path"])
+                if img_file.exists():
+                    cols[idx % 2].image(
+                        str(img_file),
+                        caption=(
+                            f"{item['image']} ({item['resolution']}) | "
+                            f"GT={item['gt_count']}, TP={item['tp']}, FP={item['fp']}, FN={item['fn']}"
+                        ),
+                        use_container_width=True,
+                    )
 
 
 if __name__ == "__main__":

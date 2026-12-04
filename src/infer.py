@@ -22,8 +22,9 @@ from src.gradcam import generate_gradcam_heatmap
 from src.severity import LOW_THRESHOLD, HIGH_THRESHOLD, SeveritySummary, evaluate_severity
 
 
-DEFAULT_YOLO_WEIGHTS = Path("models/best.pt")
-DEFAULT_CLASSIFIER_WEIGHTS = Path("models/classifier_mobilenetv2.pt")
+_REPO_ROOT = Path(__file__).resolve().parent.parent
+DEFAULT_YOLO_WEIGHTS = _REPO_ROOT / "models" / "best.pt"
+DEFAULT_CLASSIFIER_WEIGHTS = _REPO_ROOT / "models" / "classifier_mobilenetv2.pt"
 
 
 @dataclass
@@ -102,18 +103,28 @@ def _heuristic_contour_detect(
     gray = cv2.cvtColor(rgb_image, cv2.COLOR_RGB2GRAY)
     blurred = cv2.GaussianBlur(gray, (7, 7), 0)
 
-    ksize = max(15, int(min(h, w) * 0.08) | 1)
-    kernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (ksize, ksize))
-    blackhat = cv2.morphologyEx(blurred, cv2.MORPH_BLACKHAT, kernel)
+    ksize_small = max(15, int(min(h, w) * 0.08) | 1)
+    ksize_large = max(31, int(min(h, w) * 0.28) | 1)
+    kernel_small = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (ksize_small, ksize_small))
+    kernel_large = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (ksize_large, ksize_large))
+    bh_small = cv2.morphologyEx(blurred, cv2.MORPH_BLACKHAT, kernel_small)
+    bh_large = cv2.morphologyEx(blurred, cv2.MORPH_BLACKHAT, kernel_large)
+    blackhat = np.maximum(bh_small, bh_large)
 
     # Ignore top 20% sky/horizon region
     horizon_y = int(h * 0.20)
     blackhat[:horizon_y, :] = 0
 
+    # Combine multi-scale blackhat with local dark contrast relative to lower-road median
+    road_median = float(np.median(blurred[horizon_y:, :]))
+    dark_diff = np.clip(road_median - blurred.astype(np.float32), 0.0, 255.0).astype(np.uint8)
+    dark_diff[:horizon_y, :] = 0
+    anomaly_map = np.maximum(blackhat, dark_diff)
+
     # Adaptive threshold based on strong dark anomalies
-    mean_val, std_val = cv2.meanStdDev(blackhat)
-    thresh_val = max(28.0, float(mean_val[0, 0] + 2.2 * std_val[0, 0]))
-    _, binary = cv2.threshold(blackhat, thresh_val, 255, cv2.THRESH_BINARY)
+    mean_val, std_val = cv2.meanStdDev(anomaly_map)
+    thresh_val = max(28.0, float(mean_val[0, 0] + 2.0 * std_val[0, 0]))
+    _, binary = cv2.threshold(anomaly_map, thresh_val, 255, cv2.THRESH_BINARY)
 
     close_kernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (9, 9))
     closed = cv2.morphologyEx(binary, cv2.MORPH_CLOSE, close_kernel)
@@ -134,7 +145,7 @@ def _heuristic_contour_detect(
         if aspect < 0.2 or aspect > 6.0:
             continue
 
-        roi = blackhat[y : y + bh, x : x + bw]
+        roi = anomaly_map[y : y + bh, x : x + bw]
         intensity_score = min(1.0, float(np.mean(roi)) / 90.0)
         fill_ratio = float(cv2.contourArea(cnt)) / box_area
         conf = round(float(np.clip(0.30 + 0.45 * intensity_score + 0.20 * fill_ratio, 0.1, 0.96)), 3)
@@ -190,7 +201,7 @@ class RoadWatchModelService:
                 model = models.mobilenet_v2(weights=None)
                 in_features = model.classifier[1].in_features
                 model.classifier[1] = torch.nn.Linear(in_features, 2)
-                state = torch.load(str(self.classifier_weights_path), map_location="cpu")
+                state = torch.load(str(self.classifier_weights_path), map_location="cpu", weights_only=True)
                 model.load_state_dict(state)
                 model.eval()
                 self.classifier_model = model

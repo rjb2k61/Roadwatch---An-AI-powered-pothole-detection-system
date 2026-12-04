@@ -8,19 +8,20 @@
 
 ---
 
-## 0. Current Implementation Status (Updated: 1 Dec 2026)
+## 0. Current Implementation Status (Updated: 4 Dec 2026)
 
 > **See also:** [`REMAINING_TODO.md`](REMAINING_TODO.md) for the prioritized remaining checklist, and [`AGENT_HANDOFF_CONTEXT.md`](AGENT_HANDOFF_CONTEXT.md) for full technical context to hand off to another agent.
 
 | Area | Status | Summary of What Is Done |
 |---|---|---|
 | **GitHub Repo & Scaffolding** | **Done** | Git initialized on `main`, remote connected to `Roadwatch---An-AI-powered-pothole-detection-system.git`, full folder structure created. |
-| **Core ML & Inference Pipeline** | **Done (Code)** | `src/preprocess.py`, `src/infer.py` (YOLOv8 + MobileNetV2 + OpenCV fallback), `src/gradcam.py` implemented; trained weights (`models/best.pt`, `models/classifier_mobilenetv2.pt`) are still **Pending**. |
+| **Kaggle Datasets & Leak-Free Pipeline** | **Done & Verified** | `scripts/download_kaggle_data.py` & `scripts/prepare_dataset.py` merged 3 Kaggle datasets (`1,826` detection images, `5,899` boxes; `1,047` classification images), `0` cross-split MD5 duplicates (`data/dataset_summary.json`). |
+| **Stage A MobileNetV2 Classifier** | **Done & Verified** | Trained `scripts/train_classifier.py` (`no_aug` & `with_aug`), saved `models/classifier_mobilenetv2.pt` (`98.74%` test acc, `99.06%` recall, `0.9995` ROC-AUC, `10.39 ms` CPU). |
+| **Stage B YOLOv8n Detector & Ablations** | **Done & Verified** | Trained `scripts/train_yolo.py` (`yolov8n_with_aug` & `yolov8n_no_aug`), saved `models/best.pt` (`0.7544` test `mAP@0.5`, `0.4676` `mAP@0.5:0.95`, `18.85 ms` CPU vs `0.6549` without aug), threshold sweep & 8 error-analysis images (`docs/error_analysis/`). |
 | **Severity, SLA & Privacy Engine** | **Done** | `src/severity.py` (area ratio, Low/Med/High, 0–100 priority), `src/urgency.py` (SLA tiers + INR cost), `src/privacy.py` (face & plate blurring) implemented. |
 | **Persistence & Reporting** | **Done** | `src/database.py` (SQLite history + 5 seeded demo rows), `src/report.py` (CSV, PDF with embedded images, single & city Folium maps) implemented. |
-| **Full-Stack Web UI & REST API** | **Done** | 5-tab Streamlit app (`app.py` + `src/ui_theme.py` + `.streamlit/config.toml`) AND FastAPI backend (`api.py` + `static/index.html`) styled with the Evadus dark cyberpunk terminal theme. |
-| **Training Notebooks & Tests** | **Scaffolded / Written** | `notebooks/01_eda.ipynb`, `02_classifier_baseline.ipynb`, `03_yolo_training.ipynb` and `tests/test_roadwatch.py` created. **Pending:** Python 3.11/3.12 `.venv` setup and running `pytest` + training. |
-| **Docs & Presentation** | **Done (Drafts)** | `PROJECT_OVERVIEW.md` and 12-slide `docs/RoadWatch_Comprehensive_Presentation.pptx` generated. **Pending:** Final VTU report, literature survey table, MoRTH citations, real test metrics, cloud deploy. |
+| **Full-Stack Web UI, REST API & Tests** | **Done & Verified** | 5-tab Streamlit app (`app.py`) + FastAPI (`api.py`, `static/index.html`) styled with Evadus cyberpunk terminal theme. `12/12 pytest` passed + live FastAPI & Streamlit smoke tests passed. |
+| **Docs & Presentation** | **Done (Drafts)** | `PROJECT_OVERVIEW.md`, notebooks (`01`–`03`), and 12-slide `docs/RoadWatch_Comprehensive_Presentation.pptx` updated with real metrics. **Pending:** Cloud deploy, MoRTH citations, literature survey table, final VTU report. |
 
 ---
 
@@ -49,13 +50,13 @@ Road condition monitoring is mostly manual: inspectors drive or walk along roads
 
 ### 2.3 Objectives
 1. `[PENDING - Academic]` Study existing pothole detection approaches (manual, sensor-based, image-based) and identify gaps. *(Review 1)*
-2. `[IN PROGRESS - Pipeline Ready, Data Pending]` Build a labelled pothole dataset pipeline from free public datasets, with cleaning, splitting and augmentation (`data/data.yaml`, `notebooks/01_eda.ipynb` ready; raw/processed images pending).
-3. `[IN PROGRESS - Code Ready, Weights Pending]` Train a baseline image classifier (pothole / no pothole) using transfer learning (`notebooks/02_classifier_baseline.ipynb`, `src/gradcam.py` ready; training pending).
-4. `[IN PROGRESS - Code Ready, Weights Pending]` Train an object detector (YOLO) that localises potholes with bounding boxes (`notebooks/03_yolo_training.ipynb`, `src/infer.py` ready; `models/best.pt` pending).
-5. `[PENDING - Needs Trained Models]` Evaluate both models with proper metrics (accuracy, precision, recall, F1, mAP) and compare them (UI dashboard ready in `src/evaluation_data.py` with reference numbers; needs real run metrics).
+2. `[DONE]` Build a labelled pothole dataset pipeline from free public Kaggle datasets, with cleaning, MD5/dHash deduplication, sequence-safe splitting and augmentation (`scripts/download_kaggle_data.py`, `scripts/prepare_dataset.py`, `data/dataset_summary.json`).
+3. `[DONE]` Train a baseline image classifier (pothole / no pothole) using transfer learning (`scripts/train_classifier.py`, `models/classifier_mobilenetv2.pt`, `98.74%` acc / `99.06%` recall on test).
+4. `[DONE]` Train an object detector (YOLO) that localises potholes with bounding boxes (`scripts/train_yolo.py`, `models/best.pt`, `0.7544` test `mAP@0.5`).
+5. `[DONE]` Evaluate both models with proper metrics (accuracy, precision, recall, F1, mAP, threshold sweep, error analysis) and compare them (`data/metrics_classifier.json`, `data/metrics_yolo.json`, `src/evaluation_data.py`).
 6. `[DONE]` Implement a severity rating (Low / Medium / High) based on pothole size relative to the image (`src/severity.py`, `src/urgency.py`).
 7. `[DONE]` Build a web application to upload images or video, see annotated results and download a report (CSV and PDF/HTML) (`app.py`, `api.py`, `static/index.html`, `src/report.py`).
-8. `[IN PROGRESS]` Deploy a free public demo and document the system, test results, societal impact and sustainability (`PROJECT_OVERVIEW.md` & `.pptx` done; cloud deployment & final VTU report pending).
+8. `[IN PROGRESS]` Deploy a free public demo and document the system, test results, societal impact and sustainability (`PROJECT_OVERVIEW.md`, notebooks & `.pptx` updated; cloud deployment & final VTU report pending).
 
 ### 2.4 Target Metrics (set before experiments, report honestly)
 | Metric | Target |
@@ -140,10 +141,10 @@ RoadWatch has two ML stages plus an application layer.
 ### 6.3 Dataset documentation table (put in report)
 | Item | Value |
 |---|---|
-| Number of images (train/val/test) | [fill] |
-| Number of pothole instances | [fill] |
-| Image resolution range | [fill] |
-| Sources and licences | [fill] |
+| Number of images (train/val/test) | **Detection (YOLO):** `1,826` total (`1,279` train / `273` val / `274` test, incl. `236` clean negative road backgrounds). **Classification (MobileNetV2):** `1,047` total (`732` train / `156` val / `159` test; `349` normal + `698` pothole). `0` cross-split MD5 duplicates. |
+| Number of pothole instances | `5,899` bounding boxes (`4,309` train / `762` val / `828` test) |
+| Image resolution range | `135 x 120` px to `5760 x 3840` px |
+| Sources and licences | 1) `andrewmvd/pothole-detection` (Kaggle, Pascal VOC XML, CC0: Public Domain); 2) `anggadwisunarto/potholes-detection-yolov8` (Kaggle, YOLOv8 TXT, Open Kaggle Dataset); 3) `atulyakumar98/pothole-detection-dataset` (Kaggle, Folder Classification `normal`/`potholes`, Open Kaggle Dataset). |
 
 ---
 
@@ -288,14 +289,14 @@ All members contribute to the report and the presentation. Record individual con
 ### 9.2 Timeline aligned to the college schedule
 The following assumes work starts the week of 9 November 2026. Adjust it with your guide.
 
-| Dates | Milestone | Output | Current Status (as of 1 Dec) |
+| Dates | Milestone | Output | Current Status (as of 4 Dec) |
 |---|---|---|---|
-| 9–13 Nov | Finalise topic and problem statement, get guide approval, finish literature survey, collect datasets | Approved proposal, literature table, dataset folder | **Partial** (Repo & plan done; literature table & dataset download pending) |
-| 14–20 Nov | Data cleaning, EDA, baseline classifier | Notebook, baseline metrics | **Partial** (`01_eda.ipynb` & `02_classifier_baseline.ipynb` created; dataset & GPU run pending) |
-| 21–27 Nov | YOLO training, severity engine, first working app | Working prototype/MVP | **Partial** (Full-stack Streamlit + FastAPI + SQLite + Evadus UI + severity/privacy/report done; `best.pt` training pending) |
-| 28–30 Nov | Testing, error analysis, report writing, deployment | Test results, draft report, live demo link | **In Progress** (`tests/test_roadwatch.py` & `PROJECT_OVERVIEW.md` done; `.venv` + `pytest` run + cloud deploy + report pending) |
-| **1–3 Dec** | **Review 3: final demo and evaluation** | Final working model, report, presentation | **Pending** (12-slide `.pptx` ready; needs trained weights, real metrics & final report) |
-| 4–8 Dec | Polish UI, prepare poster and exhibition demo | Slides, poster | **Partial** (UI polished with Evadus theme; poster & 2-min backup video pending) |
+| 9–13 Nov | Finalise topic and problem statement, get guide approval, finish literature survey, collect datasets | Approved proposal, literature table, dataset folder | **Partial** (Repo, plan & Kaggle datasets collected/prepared; literature table pending) |
+| 14–20 Nov | Data cleaning, EDA, baseline classifier | Notebook, baseline metrics | **Done** (`prepare_dataset.py`, `01_eda.ipynb`, MobileNetV2 trained & evaluated: `98.74%` acc, `99.06%` recall) |
+| 21–27 Nov | YOLO training, severity engine, first working app | Working prototype/MVP | **Done** (YOLOv8n trained: `0.7544` test `mAP@0.5`; full-stack Streamlit + FastAPI + SQLite + Evadus UI + severity/privacy/report done) |
+| 28–30 Nov | Testing, error analysis, report writing, deployment | Test results, draft report, live demo link | **In Progress** (`12/12 pytest` passed, live FastAPI & Streamlit verified, 8 real error-analysis cases saved; cloud deploy & final VTU report pending) |
+| **1–3 Dec** | **Review 3: final demo and evaluation** | Final working model, report, presentation | **Partial** (Working trained models, real metrics & refreshed 12-slide `.pptx` ready; final VTU report pending) |
+| 4–8 Dec | Polish UI, prepare poster and exhibition demo | Slides, poster | **Partial** (Evadus UI & slides refreshed with real metrics; poster & 2-min backup video pending) |
 | **9 Dec** | **Department-level mini-project exhibition** | Live demo | **Pending** |
 | **17 Dec** | **College-level exhibition** | Live demo | **Pending** |
 

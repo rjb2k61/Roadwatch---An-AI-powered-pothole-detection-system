@@ -703,12 +703,12 @@
             <div class="tier-name">Stage A: Classifier</div>
             <span style="color:var(--green); font-size:0.85rem;">BASELINE</span>
           </div>
-          <div class="tier-metric">92.7% <span style="font-size:1rem; color:var(--muted);">Accuracy</span></div>
+          <div class="tier-metric">98.74% <span style="font-size:1rem; color:var(--muted);">Accuracy</span></div>
           <ul class="feature-list">
             <li><span>MobileNetV2 Transfer Learning</span><span class="tag-e">[ CNN ]</span></li>
-            <li><span>93.5% Pothole Class Recall</span><span class="tag-e">[ +AUG ]</span></li>
+            <li><span>99.06% Pothole Class Recall</span><span class="tag-e">[ +AUG ]</span></li>
             <li><span>Grad-CAM Layer `features[-1]`</span><span class="tag-e">[ XAI ]</span></li>
-            <li><span>34 ms CPU Inference Latency</span><span class="tag-u">[ FAST ]</span></li>
+            <li><span>10.39 ms CPU Inference Latency</span><span class="tag-u">[ FAST ]</span></li>
           </ul>
         </div>
 
@@ -717,12 +717,12 @@
             <div class="tier-name">Stage B: YOLOv8 Detector</div>
             <span class="tier-badge">PRODUCTION</span>
           </div>
-          <div class="tier-metric">0.794 <span style="font-size:1rem; color:var(--muted);">mAP@0.5</span></div>
+          <div class="tier-metric">0.7544 <span style="font-size:1rem; color:var(--muted);">mAP@0.5</span></div>
           <ul class="feature-list">
-            <li><span>YOLOv8n / YOLOv8s Localization</span><span class="tag-e">[ BBOX ]</span></li>
-            <li><span>0.812 Recall @ Conf 0.35</span><span class="tag-e">[ TUNED ]</span></li>
-            <li><span>OpenCV Depression Fallback</span><span class="tag-u">[ OFFLINE ]</span></li>
-            <li><span>Direct Feed into Stage C SLA</span><span class="tag-u">[ 0-100 ]</span></li>
+            <li><span>YOLOv8n Bounding-Box Localization</span><span class="tag-e">[ BBOX ]</span></li>
+            <li><span>0.6908 Recall / 0.7312 Precision</span><span class="tag-e">[ TEST ]</span></li>
+            <li><span>+9.95% mAP Gain vs No-Aug</span><span class="tag-u">[ ABLATED ]</span></li>
+            <li><span>18.85 ms CPU Latency &rarr; Stage C SLA</span><span class="tag-u">[ 0-100 ]</span></li>
           </ul>
         </div>
       </div>

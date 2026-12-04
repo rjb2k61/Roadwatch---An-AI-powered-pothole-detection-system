@@ -8,10 +8,12 @@ __pycache__/
 venv/
 env/
 
-# Datasets and large image/video files (keep .gitkeep and data.yaml)
+# Datasets and large image/video files (keep .gitkeep, data.yaml, and dataset/metrics JSONs)
 data/raw/*
 !data/raw/.gitkeep
 data/*.db
+data/processed_cls/
+data/data_abs.yaml
 data/processed/images/train/*
 !data/processed/images/train/.gitkeep
 data/processed/images/val/*
@@ -24,15 +26,18 @@ data/processed/labels/val/*
 !data/processed/labels/val/.gitkeep
 data/processed/labels/test/*
 !data/processed/labels/test/.gitkeep
+data/processed/labels/*.cache
 
 # Trained model weights (keep .gitkeep or explicitly committed weights)
 models/*.pt
 models/*.pth
 models/*.onnx
+models/pretrained/
 !models/.gitkeep
 
 # Ultralytics / training runs
 runs/
+.ultralytics/
 wandb/
 
 # Jupyter Notebook checkpoints
