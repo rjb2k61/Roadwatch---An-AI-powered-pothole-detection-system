@@ -324,3 +324,206 @@ def test_fastapi_endpoints():
     assert a_res.source_name == sample_path.name
     assert a_res.annotated_image_b64.startswith("data:image/jpeg;base64,")
     assert a_res.inference_time_ms <= 3000.0
+
+
+# ---------------------------------------------------------------------------
+# 6. Mock Government Civic Grievance Portal & Automated Upload Tests
+# ---------------------------------------------------------------------------
+
+def test_gov_tickets_db_lifecycle(tmp_path):
+    from src.database import (
+        delete_all_gov_tickets,
+        generate_ticket_ref,
+        get_gov_ticket,
+        init_db,
+        list_gov_tickets,
+        save_gov_ticket,
+        update_gov_ticket_status,
+    )
+
+    test_db = tmp_path / "gov_tickets.db"
+    init_db(db_path=test_db)
+
+    ref1 = generate_ticket_ref(db_path=test_db)
+    assert ref1.startswith("BBMP-RW-")
+    saved = save_gov_ticket(
+        {
+            "ticket_ref": ref1,
+            "zone_name": "Mahadevpura Zone",
+            "ward_name": "Ward 150 - Bellandur",
+            "road_name": "Outer Ring Road",
+            "pothole_count": 3,
+            "total_area_ratio": 0.09,
+            "severity": "High",
+            "priority_score": 82.0,
+            "urgency_tier": "Immediate Action (< 48 hrs)",
+            "estimated_sqm": 1.17,
+            "estimated_cost_inr": 1696.0,
+            "latitude": 12.9304,
+            "longitude": 77.6784,
+            "description": "Automated test grievance",
+            "pdf_filename": f"{ref1}.pdf",
+            "pdf_path": str(tmp_path / f"{ref1}.pdf"),
+        },
+        db_path=test_db,
+    )
+    assert saved["ticket_ref"] == ref1
+    assert saved["status"] == "SUBMITTED"
+
+    listed = list_gov_tickets(zone_name="Mahadevpura Zone", db_path=test_db)
+    assert len(listed) == 1
+    assert listed[0]["ticket_ref"] == ref1
+
+    fetched = get_gov_ticket(ref1, db_path=test_db)
+    assert fetched is not None
+    assert fetched["road_name"] == "Outer Ring Road"
+
+    updated = update_gov_ticket_status(ref1, "CREW_ASSIGNED", db_path=test_db)
+    assert updated is not None
+    assert updated["status"] == "CREW_ASSIGNED"
+
+    delete_all_gov_tickets(db_path=test_db)
+    assert list_gov_tickets(db_path=test_db) == []
+
+
+def test_gov_portal_api_pdf_upload_and_status():
+    import sqlite3
+    from pathlib import Path
+    from fastapi.testclient import TestClient
+    from api import app
+    from src.database import DEFAULT_DB_PATH
+
+    client = TestClient(app)
+
+    r_html = client.get("/gov-portal")
+    assert r_html.status_code == 200
+    assert "Mock Government" in r_html.text
+
+    r_zones = client.get("/api/v1/gov-portal/zones")
+    assert r_zones.status_code == 200
+    assert "Mahadevpura Zone" in r_zones.json()["zones"]
+
+    fake_pdf = b"%PDF-1.4\n1 0 obj\n<< /Type /Catalog >>\nendobj\ntrailer\n<< /Root 1 0 R >>\n%%EOF\n"
+    created_ref = None
+    created_pdf_path = None
+    try:
+        r_post = client.post(
+            "/api/v1/gov-portal/tickets",
+            data={
+                "road_name": "Kundalahalli Gate Test Road",
+                "ward_name": "Ward 85 - Doddanekundi",
+                "zone_name": "Mahadevpura Zone",
+                "pothole_count": "2",
+                "total_area_ratio": "0.05",
+                "severity": "Medium",
+                "priority_score": "48.5",
+                "urgency_tier": "Scheduled Maintenance (1-2 Weeks)",
+                "estimated_sqm": "0.65",
+                "estimated_cost_inr": "943",
+                "latitude": "12.961",
+                "longitude": "77.715",
+            },
+            files={"report_pdf": ("test_report.pdf", fake_pdf, "application/pdf")},
+        )
+        assert r_post.status_code == 201
+        tk = r_post.json()
+        created_ref = tk["ticket_ref"]
+        created_pdf_path = Path(tk["pdf_path"])
+        assert created_ref.startswith("BBMP-RW-")
+        assert created_pdf_path.exists()
+
+        r_pdf = client.get(tk["pdf_url"])
+        assert r_pdf.status_code == 200
+        assert r_pdf.headers["content-type"].startswith("application/pdf")
+        assert r_pdf.content.startswith(b"%PDF-")
+
+        r_patch = client.patch(
+            f"/api/v1/gov-portal/tickets/{created_ref}/status",
+            json={"status": "CREW_ASSIGNED"},
+        )
+        assert r_patch.status_code == 200
+        assert r_patch.json()["status"] == "CREW_ASSIGNED"
+    finally:
+        if created_pdf_path is not None:
+            created_pdf_path.unlink(missing_ok=True)
+        if created_ref is not None and DEFAULT_DB_PATH.exists():
+            with sqlite3.connect(str(DEFAULT_DB_PATH)) as conn:
+                conn.execute("DELETE FROM gov_tickets WHERE ticket_ref = ?", (created_ref,))
+                conn.commit()
+
+
+def test_grievance_auto_submit_endpoint():
+    import sqlite3
+    from pathlib import Path
+    from fastapi.testclient import TestClient
+    from api import app
+    from src.database import DEFAULT_DB_PATH
+
+    client = TestClient(app)
+    created_ref = None
+    created_pdf_path = None
+    created_insp_id = None
+    try:
+        r_auto = client.post(
+            "/api/v1/grievance/auto-submit",
+            data={
+                "use_sample_demo": "true",
+                "road_name": "ITPL Main Rd Auto-Test",
+                "ward_name": "Ward 84 - Hagadur",
+            },
+        )
+        assert r_auto.status_code == 200
+        payload = r_auto.json()
+        analysis = payload["analysis"]
+        tk = payload["gov_ticket"]
+
+        assert analysis["pothole_count"] >= 1
+        created_insp_id = analysis.get("saved_inspection_id")
+        created_ref = tk["ticket_ref"]
+        created_pdf_path = Path(tk["pdf_path"])
+        assert created_ref.startswith("BBMP-RW-")
+        assert tk["zone_name"] == "Mahadevpura Zone"
+
+        r_pdf = client.get(tk["pdf_url"])
+        assert r_pdf.status_code == 200
+        assert r_pdf.content.startswith(b"%PDF-")
+    finally:
+        if created_pdf_path is not None:
+            created_pdf_path.unlink(missing_ok=True)
+        if DEFAULT_DB_PATH.exists():
+            with sqlite3.connect(str(DEFAULT_DB_PATH)) as conn:
+                if created_ref is not None:
+                    conn.execute("DELETE FROM gov_tickets WHERE ticket_ref = ?", (created_ref,))
+                if created_insp_id is not None:
+                    conn.execute("DELETE FROM inspections WHERE id = ?", (created_insp_id,))
+                conn.commit()
+
+
+def test_upload_report_fallback_when_api_offline(tmp_path):
+    from src.database import get_gov_ticket
+    from src.gov_portal import upload_report_to_mock_gov_portal
+
+    fake_pdf = b"%PDF-1.4\n%%OfflineFallbackTest\n"
+    test_db = tmp_path / "offline_portal.db"
+    reports_dir = tmp_path / "portal_pdfs"
+
+    tk = upload_report_to_mock_gov_portal(
+        pdf_bytes=fake_pdf,
+        road_name="Whitefield Borewell Rd",
+        ward_name="Ward 82 - Garudacharpalya",
+        pothole_count=4,
+        total_area_ratio=0.11,
+        severity="High",
+        priority_score=89.0,
+        urgency_tier="Immediate Action (< 48 hrs)",
+        estimated_sqm=1.43,
+        estimated_cost_inr=2074.0,
+        portal_api_url="http://127.0.0.1:19999/api/v1/gov-portal/tickets",
+        timeout_sec=0.5,
+        db_path=test_db,
+        reports_dir=reports_dir,
+    )
+    assert tk["upload_channel"] == "local_direct"
+    assert tk["zone_name"] == "Mahadevpura Zone"
+    assert (reports_dir / tk["pdf_filename"]).read_bytes() == fake_pdf
+    assert get_gov_ticket(tk["ticket_ref"], db_path=test_db) is not None

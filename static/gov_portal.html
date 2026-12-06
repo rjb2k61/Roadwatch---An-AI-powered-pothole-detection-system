@@ -1,0 +1,477 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Namma Bengaluru Civic Grievance Portal (BBMP Mock Government Gateway)</title>
+  <style>
+    :root {
+      --navy: #0f2a5c;
+      --navy-dark: #091b3d;
+      --blue: #1d4ed8;
+      --bg: #f3f6fb;
+      --card: #ffffff;
+      --border: #d7e0ec;
+      --text: #162235;
+      --muted: #52627a;
+      --green: #138808;
+      --saffron: #ff9933;
+      --red: #b91c1c;
+      --amber: #b45309;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+      line-height: 1.5;
+    }
+    .tricolor-bar {
+      height: 5px;
+      background: linear-gradient(90deg, var(--saffron) 0%, var(--saffron) 33.3%, #ffffff 33.3%, #ffffff 66.6%, var(--green) 66.6%, var(--green) 100%);
+    }
+    .gov-header {
+      background: linear-gradient(135deg, var(--navy-dark) 0%, var(--navy) 100%);
+      color: #ffffff;
+      padding: 18px 24px;
+      box-shadow: 0 3px 10px rgba(15, 42, 92, 0.2);
+    }
+    .header-inner {
+      max-width: 1280px;
+      margin: 0 auto;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 16px;
+    }
+    .emblem-block { display: flex; align-items: center; gap: 14px; }
+    .emblem-badge {
+      width: 48px;
+      height: 48px;
+      border-radius: 50%;
+      background: #ffffff;
+      color: var(--navy);
+      display: grid;
+      place-items: center;
+      font-weight: 800;
+      font-size: 1.05rem;
+      border: 3px solid var(--saffron);
+      flex-shrink: 0;
+    }
+    .gov-title h1 { font-size: 1.25rem; font-weight: 700; letter-spacing: 0.2px; }
+    .gov-title p { font-size: 0.85rem; color: #cbd5e1; }
+    .nav-actions { display: flex; gap: 10px; flex-wrap: wrap; }
+    .nav-btn {
+      display: inline-block;
+      padding: 8px 14px;
+      border-radius: 6px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      text-decoration: none;
+      color: #ffffff;
+      background: rgba(255, 255, 255, 0.14);
+      border: 1px solid rgba(255, 255, 255, 0.28);
+      transition: background 0.15s ease;
+    }
+    .nav-btn:hover { background: rgba(255, 255, 255, 0.24); }
+    .nav-btn.primary { background: #2563eb; border-color: #60a5fa; }
+
+    .container { max-width: 1280px; margin: 22px auto 48px; padding: 0 20px; }
+
+    .notice-banner {
+      background: #eff6ff;
+      border: 1px solid #bfdbfe;
+      border-left: 5px solid #1d4ed8;
+      border-radius: 8px;
+      padding: 13px 16px;
+      font-size: 0.9rem;
+      color: #1e3a8a;
+      margin-bottom: 20px;
+    }
+
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 14px;
+      margin-bottom: 20px;
+    }
+    .kpi-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 16px 18px;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05);
+    }
+    .kpi-label { font-size: 0.8rem; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: 0.4px; }
+    .kpi-value { font-size: 1.75rem; font-weight: 800; color: var(--navy); margin-top: 4px; }
+
+    .panel {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.05);
+      overflow: hidden;
+    }
+    .toolbar {
+      padding: 16px 18px;
+      border-bottom: 1px solid var(--border);
+      background: #fafcff;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+    .filters { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; }
+    .filter-field label {
+      display: block;
+      font-size: 0.76rem;
+      font-weight: 700;
+      color: var(--muted);
+      margin-bottom: 4px;
+      text-transform: uppercase;
+    }
+    .filter-field select, .filter-field input {
+      padding: 8px 10px;
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+      font-size: 0.88rem;
+      background: #ffffff;
+      color: var(--text);
+      min-width: 175px;
+    }
+    .refresh-btn {
+      padding: 9px 15px;
+      border-radius: 6px;
+      border: none;
+      background: var(--navy);
+      color: #ffffff;
+      font-size: 0.86rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .refresh-btn:hover { background: var(--blue); }
+
+    .toast {
+      margin: 0 18px 12px;
+      padding: 10px 14px;
+      border-radius: 6px;
+      background: #ecfdf5;
+      border: 1px solid #86efac;
+      color: #166534;
+      font-size: 0.88rem;
+      font-weight: 600;
+      display: none;
+    }
+
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.88rem; text-align: left; }
+    thead th {
+      background: #f1f5f9;
+      color: #334155;
+      font-weight: 700;
+      padding: 12px 14px;
+      border-bottom: 2px solid var(--border);
+      white-space: nowrap;
+    }
+    tbody td {
+      padding: 12px 14px;
+      border-bottom: 1px solid #e2e8f0;
+      vertical-align: top;
+    }
+    tbody tr:hover { background: #f8fafc; }
+    tbody tr.highlighted {
+      background: #fef9c3 !important;
+      outline: 2px solid #eab308;
+    }
+
+    .badge {
+      display: inline-block;
+      padding: 3px 8px;
+      border-radius: 999px;
+      font-size: 0.75rem;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+    .sev-High { background: #fee2e2; color: #991b1b; }
+    .sev-Medium { background: #fef3c7; color: #92400e; }
+    .sev-Low { background: #dbeafe; color: #1e40af; }
+    .sev-None { background: #e2e8f0; color: #475569; }
+
+    .st-SUBMITTED { background: #dbeafe; color: #1e40af; }
+    .st-UNDER_REVIEW { background: #fef3c7; color: #92400e; }
+    .st-CREW_ASSIGNED { background: #ede9fe; color: #5b21b6; }
+    .st-RESOLVED { background: #dcfce7; color: #166534; }
+
+    .pdf-link {
+      display: inline-block;
+      padding: 5px 10px;
+      background: #eff6ff;
+      border: 1px solid #93c5fd;
+      color: #1d4ed8;
+      border-radius: 5px;
+      font-size: 0.8rem;
+      font-weight: 700;
+      text-decoration: none;
+      white-space: nowrap;
+    }
+    .pdf-link:hover { background: #dbeafe; }
+
+    .status-select {
+      padding: 5px 8px;
+      border: 1px solid #cbd5e1;
+      border-radius: 5px;
+      font-size: 0.8rem;
+      background: #ffffff;
+      color: var(--text);
+      margin-top: 6px;
+    }
+    .empty-cell {
+      text-align: center;
+      padding: 40px 18px;
+      color: var(--muted);
+    }
+  </style>
+</head>
+<body>
+  <div class="tricolor-bar"></div>
+  <header class="gov-header">
+    <div class="header-inner">
+      <div class="emblem-block">
+        <div class="emblem-badge">BBMP</div>
+        <div class="gov-title">
+          <h1>Namma Bengaluru Civic Grievance Portal (Mock Government Gateway)</h1>
+          <p>Department of Road Infrastructure &amp; Pothole Redressal | Open311 Intake Simulation</p>
+        </div>
+      </div>
+      <nav class="nav-actions">
+        <a class="nav-btn primary" href="/">← Back to RoadWatch Inspector</a>
+        <a class="nav-btn" href="/docs" target="_blank">Open311 API Docs</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container">
+    <div class="notice-banner">
+      <strong>Mock Government Portal Simulation:</strong> Official Indian portals (BBMP Sahaaya 2.0, CPGRAMS, NHAI Rajmargyatra) do not expose open public REST APIs for third-party uploads. RoadWatch automatically generates standardized PDF inspection packets and submits them here via <code>POST /api/v1/gov-portal/tickets</code> for full end-to-end grievance tracking.
+    </div>
+
+    <section class="kpi-grid" aria-label="Portal Ticket Summary">
+      <div class="kpi-card">
+        <div class="kpi-label">Grievances Received</div>
+        <div class="kpi-value" id="kpiTotal">0</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Emergency (&lt;48h High)</div>
+        <div class="kpi-value" id="kpiHigh" style="color: var(--red);">0</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Active / Crew Assigned</div>
+        <div class="kpi-value" id="kpiActive" style="color: var(--blue);">0</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Resolved</div>
+        <div class="kpi-value" id="kpiResolved" style="color: var(--green);">0</div>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="toolbar">
+        <div class="filters">
+          <div class="filter-field">
+            <label for="zoneFilter">Municipal Zone</label>
+            <select id="zoneFilter">
+              <option value="">All BBMP Zones &amp; Highways</option>
+            </select>
+          </div>
+          <div class="filter-field">
+            <label for="statusFilter">Workflow Status</label>
+            <select id="statusFilter">
+              <option value="">All Statuses</option>
+              <option value="SUBMITTED">SUBMITTED</option>
+              <option value="UNDER_REVIEW">UNDER_REVIEW</option>
+              <option value="CREW_ASSIGNED">CREW_ASSIGNED</option>
+              <option value="RESOLVED">RESOLVED</option>
+            </select>
+          </div>
+          <div class="filter-field">
+            <label for="searchBox">Search Ticket / Road</label>
+            <input type="text" id="searchBox" placeholder="Ticket ID, road, or ward..." />
+          </div>
+        </div>
+        <button id="refreshBtn" class="refresh-btn">Refresh Intake Queue</button>
+      </div>
+
+      <div id="statusToast" class="toast" aria-live="polite"></div>
+
+      <div class="table-wrap">
+        <table aria-label="Submitted Government Pothole Grievances">
+          <thead>
+            <tr>
+              <th>Ticket Ref</th>
+              <th>Received</th>
+              <th>Zone &amp; Location</th>
+              <th>Severity &amp; Count</th>
+              <th>Priority &amp; SLA</th>
+              <th>Est. Cost</th>
+              <th>GPS</th>
+              <th>Uploaded PDF Report</th>
+              <th>Officer Status Control</th>
+            </tr>
+          </thead>
+          <tbody id="ticketsBody">
+            <tr><td colspan="9" class="empty-cell">Loading civic grievance intake queue...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const VALID_STATUSES = ['SUBMITTED', 'UNDER_REVIEW', 'CREW_ASSIGNED', 'RESOLVED'];
+    const highlightTicket = new URLSearchParams(window.location.search).get('ticket');
+    let allTickets = [];
+
+    function escapeHtml(val) {
+      return String(val ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function showToast(msg) {
+      const toast = document.getElementById('statusToast');
+      toast.textContent = msg;
+      toast.style.display = 'block';
+      setTimeout(() => { toast.style.display = 'none'; }, 4000);
+    }
+
+    async function loadZones() {
+      try {
+        const res = await fetch('/api/v1/gov-portal/zones');
+        const data = await res.json();
+        const sel = document.getElementById('zoneFilter');
+        (data.zones || []).forEach(z => {
+          const opt = document.createElement('option');
+          opt.value = z;
+          opt.textContent = z;
+          sel.appendChild(opt);
+        });
+      } catch (e) {}
+    }
+
+    async function loadTickets() {
+      try {
+        const zone = document.getElementById('zoneFilter').value;
+        const status = document.getElementById('statusFilter').value;
+        const params = new URLSearchParams({ limit: '200' });
+        if (zone) params.set('zone', zone);
+        if (status) params.set('status', status);
+
+        const res = await fetch(`/api/v1/gov-portal/tickets?${params.toString()}`);
+        const data = await res.json();
+        allTickets = data.tickets || [];
+
+        const summary = data.summary || {};
+        document.getElementById('kpiTotal').textContent = summary.total ?? allTickets.length;
+        document.getElementById('kpiHigh').textContent = summary.high_severity ?? 0;
+        document.getElementById('kpiActive').textContent = summary.active ?? 0;
+        document.getElementById('kpiResolved').textContent = summary.resolved ?? 0;
+
+        renderTable();
+      } catch (err) {
+        document.getElementById('ticketsBody').innerHTML =
+          '<tr><td colspan="9" class="empty-cell">Unable to connect to Mock Government Intake API.</td></tr>';
+      }
+    }
+
+    function renderTable() {
+      const q = document.getElementById('searchBox').value.trim().toLowerCase();
+      const filtered = allTickets.filter(t => {
+        if (!q) return true;
+        return `${t.ticket_ref} ${t.road_name} ${t.ward_name} ${t.zone_name} ${t.reporter_name}`.toLowerCase().includes(q);
+      });
+
+      const tbody = document.getElementById('ticketsBody');
+      if (!filtered.length) {
+        tbody.innerHTML =
+          '<tr><td colspan="9" class="empty-cell">No grievances uploaded yet. Analyze a road photo in RoadWatch and click Upload to Mock Gov Portal.</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = filtered.map(t => {
+        const isHl = highlightTicket && t.ticket_ref === highlightTicket;
+        const gpsHtml = (t.latitude !== null && t.longitude !== null)
+          ? `<a href="https://maps.google.com/?q=${encodeURIComponent(t.latitude)},${encodeURIComponent(t.longitude)}" target="_blank" style="color:#1d4ed8; font-weight:600; text-decoration:none;">Map Pin</a>`
+          : '<span style="color:#94a3b8;">N/A</span>';
+        const statusOpts = VALID_STATUSES.map(st =>
+          `<option value="${st}" ${t.status === st ? 'selected' : ''}>${st}</option>`
+        ).join('');
+
+        return `
+          <tr class="${isHl ? 'highlighted' : ''}">
+            <td>
+              <strong>${escapeHtml(t.ticket_ref)}</strong><br/>
+              <span style="font-size:0.75rem; color:#64748b;">via ${escapeHtml(t.upload_channel)}</span>
+            </td>
+            <td style="white-space:nowrap;">${escapeHtml(t.created_at)}</td>
+            <td>
+              <strong>${escapeHtml(t.zone_name)}</strong><br/>
+              ${escapeHtml(t.road_name)}<br/>
+              <span style="font-size:0.78rem; color:#475569;">${escapeHtml(t.ward_name)}</span>
+            </td>
+            <td>
+              <span class="badge sev-${escapeHtml(t.severity)}">${escapeHtml(t.severity)}</span><br/>
+              <span style="font-size:0.8rem;">${escapeHtml(t.pothole_count)} pothole(s) (${(Number(t.total_area_ratio) * 100).toFixed(2)}%)</span>
+            </td>
+            <td>
+              <strong>${Number(t.priority_score).toFixed(1)} / 100</strong><br/>
+              <span style="font-size:0.78rem; color:#475569;">${escapeHtml(t.urgency_tier)}</span>
+            </td>
+            <td style="white-space:nowrap;">INR ${Number(t.estimated_cost_inr).toLocaleString()}<br/><span style="font-size:0.75rem; color:#64748b;">${Number(t.estimated_sqm).toFixed(2)} m&sup2;</span></td>
+            <td>${gpsHtml}</td>
+            <td>
+              <a class="pdf-link" href="${escapeHtml(t.pdf_url)}" target="_blank">Open PDF Report</a>
+            </td>
+            <td>
+              <span class="badge st-${escapeHtml(t.status)}">${escapeHtml(t.status)}</span><br/>
+              <select class="status-select" aria-label="Update status for ${escapeHtml(t.ticket_ref)}" data-ticket="${escapeHtml(t.ticket_ref)}">
+                ${statusOpts}
+              </select>
+            </td>
+          </tr>
+        `;
+      }).join('');
+
+      document.querySelectorAll('.status-select').forEach(sel => {
+        sel.addEventListener('change', async (e) => {
+          const ref = e.target.getAttribute('data-ticket');
+          const nextStatus = e.target.value;
+          try {
+            const res = await fetch(`/api/v1/gov-portal/tickets/${encodeURIComponent(ref)}/status`, {
+              method: 'PATCH',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ status: nextStatus }),
+            });
+            if (res.ok) {
+              showToast(`Updated ticket ${ref} status to ${nextStatus}`);
+              loadTickets();
+            }
+          } catch (err) {}
+        });
+      });
+    }
+
+    document.getElementById('zoneFilter').addEventListener('change', loadTickets);
+    document.getElementById('statusFilter').addEventListener('change', loadTickets);
+    document.getElementById('searchBox').addEventListener('input', renderTable);
+    document.getElementById('refreshBtn').addEventListener('click', loadTickets);
+
+    loadZones();
+    loadTickets();
+  </script>
+</body>
+</html>

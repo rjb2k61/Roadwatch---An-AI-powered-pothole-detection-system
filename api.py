@@ -24,27 +24,38 @@ import cv2
 import numpy as np
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import HTMLResponse, JSONResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from PIL import Image
 from pydantic import BaseModel
 
 from src.database import (
     delete_all_inspections,
+    get_gov_ticket,
     init_db,
+    list_gov_tickets,
     list_inspections,
     save_inspection,
     seed_demo_inspections_if_empty,
+    update_gov_ticket_status,
 )
 from src.evaluation_data import (
     get_confidence_threshold_sweep_df,
     get_error_analysis_taxonomy,
     get_model_comparison_df,
 )
+from src.gov_portal import (
+    BBMP_ZONES,
+    VALID_TICKET_STATUSES,
+    enrich_ticket_urls,
+    infer_zone_from_ward,
+    persist_gov_ticket_with_pdf,
+)
 from src.infer import get_model_service
 from src.preprocess import extract_gps_exif, load_and_preprocess_image, validate_file
 from src.privacy import redact_privacy_regions
-from src.severity import HIGH_THRESHOLD, LOW_THRESHOLD
+from src.report import generate_pdf_report
+from src.severity import HIGH_THRESHOLD, LOW_THRESHOLD, evaluate_severity
 from src.urgency import estimate_repair_area_and_cost, get_urgency_tier
 
 
@@ -124,6 +135,18 @@ def _encode_rgb_b64(rgb: np.ndarray) -> str:
     Image.fromarray(rgb).save(buf, format="JPEG", quality=88)
     b64 = base64.b64encode(buf.getvalue()).decode("ascii")
     return f"data:image/jpeg;base64,{b64}"
+
+
+def _decode_b64_rgb(data_uri: Optional[str]) -> Optional[np.ndarray]:
+    """Decode a base64 or data-URI JPEG/PNG image back into an RGB numpy array."""
+    if not data_uri:
+        return None
+    try:
+        raw_b64 = data_uri.split(",", 1)[1] if "," in data_uri else data_uri
+        raw_bytes = base64.b64decode(raw_b64)
+        return np.array(Image.open(io.BytesIO(raw_bytes)).convert("RGB"))
+    except Exception:
+        return None
 
 
 def _build_synthetic_road() -> np.ndarray:
@@ -372,3 +395,286 @@ async def clear_inspections() -> Dict[str, str]:
     """Delete all logged road inspections."""
     delete_all_inspections()
     return {"status": "cleared"}
+
+
+# ===========================================================================
+# MOCK GOVERNMENT CIVIC GRIEVANCE PORTAL & AUTOMATED REPORT UPLOAD ENDPOINTS
+# ===========================================================================
+
+
+class TicketStatusUpdateRequest(BaseModel):
+    status: str
+
+
+class SubmitResultRequest(BaseModel):
+    source_name: str = "uploaded_image.jpg"
+    road_name: str = "Unspecified Road"
+    ward_name: str = "General Ward"
+    zone_name: Optional[str] = None
+    image_width: int = 900
+    image_height: int = 600
+    classifier_pothole_prob: float = 0.0
+    inference_time_ms: float = 0.0
+    latitude: Optional[float] = None
+    longitude: Optional[float] = None
+    saved_inspection_id: Optional[int] = None
+    reporter_name: str = "RoadWatch AI Citizen"
+    reporter_contact: str = ""
+    description: Optional[str] = None
+    low_thresh: float = LOW_THRESHOLD
+    high_thresh: float = HIGH_THRESHOLD
+    annotated_image_b64: Optional[str] = None
+    gradcam_image_b64: Optional[str] = None
+    detections: List[DetectionItemResponse] = []
+
+
+@app.get("/gov-portal", include_in_schema=False)
+async def serve_mock_gov_portal():
+    """Serve the simulated BBMP / Municipal Civic Grievance Intake Web Portal."""
+    portal_file = STATIC_DIR / "gov_portal.html"
+    if not portal_file.exists():
+        raise HTTPException(status_code=404, detail="Mock Government Portal UI not found.")
+    return HTMLResponse(portal_file.read_text(encoding="utf-8"))
+
+
+@app.get("/api/v1/gov-portal/zones")
+async def get_gov_portal_zones() -> Dict[str, Any]:
+    """Return supported municipal zones and grievance workflow statuses."""
+    return {
+        "zones": BBMP_ZONES,
+        "statuses": list(VALID_TICKET_STATUSES),
+    }
+
+
+@app.post("/api/v1/gov-portal/tickets", status_code=201)
+async def receive_gov_portal_ticket(
+    report_pdf: UploadFile = File(...),
+    road_name: str = Form(...),
+    ward_name: str = Form(...),
+    zone_name: str = Form("East Zone"),
+    pothole_count: int = Form(0),
+    total_area_ratio: float = Form(0.0),
+    severity: str = Form("Low"),
+    priority_score: float = Form(0.0),
+    urgency_tier: str = Form("Preventive Seal & Patch (Monthly Queue)"),
+    estimated_sqm: float = Form(0.0),
+    estimated_cost_inr: float = Form(0.0),
+    latitude: Optional[float] = Form(None),
+    longitude: Optional[float] = Form(None),
+    reporter_name: str = Form("RoadWatch AI Citizen"),
+    reporter_contact: str = Form(""),
+    description: str = Form(""),
+    inspection_id: Optional[int] = Form(None),
+) -> Dict[str, Any]:
+    """Mock government HTTP intake gateway accepting multipart PDF grievance reports."""
+    pdf_bytes = await report_pdf.read()
+    if not pdf_bytes:
+        raise HTTPException(status_code=400, detail="Uploaded report_pdf file is empty.")
+
+    return persist_gov_ticket_with_pdf(
+        pdf_bytes=pdf_bytes,
+        road_name=road_name,
+        ward_name=ward_name,
+        zone_name=zone_name,
+        pothole_count=pothole_count,
+        total_area_ratio=total_area_ratio,
+        severity=severity,
+        priority_score=priority_score,
+        urgency_tier=urgency_tier,
+        estimated_sqm=estimated_sqm,
+        estimated_cost_inr=estimated_cost_inr,
+        latitude=latitude,
+        longitude=longitude,
+        reporter_name=reporter_name,
+        reporter_contact=reporter_contact,
+        description=description,
+        inspection_id=inspection_id,
+        upload_channel="http_api",
+    )
+
+
+@app.get("/api/v1/gov-portal/tickets")
+async def get_gov_portal_tickets(
+    limit: int = 100,
+    status: Optional[str] = None,
+    zone: Optional[str] = None,
+) -> Dict[str, Any]:
+    """List submitted civic grievance tickets with summary KPI counts."""
+    tickets = [
+        enrich_ticket_urls(t)
+        for t in list_gov_tickets(limit=limit, status=status or None, zone_name=zone or None)
+    ]
+    all_rows = list_gov_tickets(limit=500)
+    summary = {
+        "total": len(all_rows),
+        "high_severity": sum(1 for r in all_rows if r["severity"] == "High"),
+        "active": sum(1 for r in all_rows if r["status"] in ("SUBMITTED", "UNDER_REVIEW", "CREW_ASSIGNED")),
+        "resolved": sum(1 for r in all_rows if r["status"] == "RESOLVED"),
+    }
+    return {"count": len(tickets), "summary": summary, "tickets": tickets}
+
+
+@app.get("/api/v1/gov-portal/tickets/{ticket_ref}/report.pdf")
+async def download_gov_ticket_pdf(ticket_ref: str):
+    """Serve the PDF inspection report uploaded for a specific mock government ticket."""
+    ticket = get_gov_ticket(ticket_ref)
+    if not ticket:
+        raise HTTPException(status_code=404, detail=f"Ticket '{ticket_ref}' not found.")
+    pdf_path = Path(ticket["pdf_path"])
+    if not pdf_path.exists():
+        raise HTTPException(status_code=404, detail=f"Stored PDF report missing for ticket '{ticket_ref}'.")
+    return FileResponse(
+        path=str(pdf_path),
+        media_type="application/pdf",
+        filename=f"{ticket_ref}.pdf",
+        headers={"Content-Disposition": f'inline; filename="{ticket_ref}.pdf"'},
+    )
+
+
+@app.patch("/api/v1/gov-portal/tickets/{ticket_ref}/status")
+async def patch_gov_ticket_status(ticket_ref: str, body: TicketStatusUpdateRequest) -> Dict[str, Any]:
+    """Update a submitted grievance ticket's status on the mock municipal officer desk."""
+    next_status = body.status.strip().upper()
+    if next_status not in VALID_TICKET_STATUSES:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Invalid status '{body.status}'. Must be one of {list(VALID_TICKET_STATUSES)}.",
+        )
+    updated = update_gov_ticket_status(ticket_ref, next_status)
+    if not updated:
+        raise HTTPException(status_code=404, detail=f"Ticket '{ticket_ref}' not found.")
+    return enrich_ticket_urls(updated)
+
+
+@app.post("/api/v1/grievance/submit-result")
+async def submit_inspection_result_to_gov(payload: SubmitResultRequest) -> Dict[str, Any]:
+    """
+    Generate an official RoadWatch PDF report from an existing inspection response and
+    upload it directly into the Mock Government Civic Grievance Portal.
+    """
+    summary = evaluate_severity(
+        boxes=[tuple(d.bbox) for d in payload.detections],
+        confidences=[d.confidence for d in payload.detections],
+        image_width=max(1, payload.image_width),
+        image_height=max(1, payload.image_height),
+        low_thresh=payload.low_thresh,
+        high_thresh=payload.high_thresh,
+    )
+    tier_label, _, _ = get_urgency_tier(summary.overall_severity, summary.priority_score)
+    est_sqm, est_cost = estimate_repair_area_and_cost(summary.total_area_ratio)
+    gps_coords = (
+        {"latitude": payload.latitude, "longitude": payload.longitude}
+        if payload.latitude is not None and payload.longitude is not None
+        else None
+    )
+
+    pdf_bytes = generate_pdf_report(
+        summary=summary,
+        source_name=payload.source_name,
+        road_name=payload.road_name,
+        ward_name=payload.ward_name,
+        classifier_prob=payload.classifier_pothole_prob,
+        inference_time_ms=payload.inference_time_ms,
+        gps_coords=gps_coords,
+        annotated_rgb=_decode_b64_rgb(payload.annotated_image_b64),
+        gradcam_rgb=_decode_b64_rgb(payload.gradcam_image_b64),
+    )
+
+    zone = payload.zone_name or infer_zone_from_ward(payload.ward_name, payload.road_name)
+    ticket = persist_gov_ticket_with_pdf(
+        pdf_bytes=pdf_bytes,
+        road_name=payload.road_name,
+        ward_name=payload.ward_name,
+        zone_name=zone,
+        pothole_count=summary.pothole_count,
+        total_area_ratio=summary.total_area_ratio,
+        severity=summary.overall_severity,
+        priority_score=summary.priority_score,
+        urgency_tier=tier_label,
+        estimated_sqm=est_sqm,
+        estimated_cost_inr=est_cost,
+        latitude=payload.latitude,
+        longitude=payload.longitude,
+        reporter_name=payload.reporter_name,
+        reporter_contact=payload.reporter_contact,
+        description=payload.description,
+        inspection_id=payload.saved_inspection_id,
+        upload_channel="http_api",
+    )
+    return {"gov_ticket": ticket}
+
+
+@app.post("/api/v1/grievance/auto-submit")
+async def auto_analyze_and_submit_to_gov(
+    file: Optional[UploadFile] = File(None),
+    use_sample_demo: bool = Form(False),
+    conf_threshold: float = Form(0.35),
+    apply_privacy_blur: bool = Form(True),
+    road_name: str = Form("MG Road Eastbound"),
+    ward_name: str = Form("Ward 111 - Shantala Nagar"),
+    zone_name: Optional[str] = Form(None),
+    reporter_name: str = Form("RoadWatch AI Citizen"),
+    reporter_contact: str = Form(""),
+    manual_lat: Optional[float] = Form(None),
+    manual_lon: Optional[float] = Form(None),
+) -> Dict[str, Any]:
+    """
+    One-shot pipeline: inspect uploaded road photo (or synthetic demo), generate
+    official PDF report with visuals, and directly submit grievance to the Mock Gov Portal.
+    """
+    if file is not None:
+        raw_bytes = await file.read()
+        source_name = file.filename or "uploaded_image.jpg"
+        is_valid, msg = validate_file(source_name, len(raw_bytes), allow_video=False)
+        if not is_valid:
+            raise HTTPException(status_code=400, detail=msg)
+        rgb_img, _ = load_and_preprocess_image(raw_bytes)
+        gps = extract_gps_exif(raw_bytes)
+        lat = gps["latitude"] if gps else manual_lat
+        lon = gps["longitude"] if gps else manual_lon
+    elif use_sample_demo:
+        rgb_img = _build_synthetic_road()
+        source_name = "sample_road_demo.jpg"
+        lat = manual_lat if manual_lat is not None else 12.9716
+        lon = manual_lon if manual_lon is not None else 77.5946
+    else:
+        raise HTTPException(status_code=400, detail="Provide an image 'file' or set use_sample_demo=true.")
+
+    analysis = _run_analysis_pipeline(
+        rgb_img=rgb_img,
+        source_name=source_name,
+        road_name=road_name,
+        ward_name=ward_name,
+        conf_threshold=conf_threshold,
+        low_thresh=LOW_THRESHOLD,
+        high_thresh=HIGH_THRESHOLD,
+        apply_privacy_blur=apply_privacy_blur,
+        save_to_db=True,
+        include_images=True,
+        lat=lat,
+        lon=lon,
+    )
+
+    submit_payload = SubmitResultRequest(
+        source_name=analysis.source_name,
+        road_name=analysis.road_name,
+        ward_name=analysis.ward_name,
+        zone_name=zone_name,
+        image_width=analysis.image_width,
+        image_height=analysis.image_height,
+        classifier_pothole_prob=analysis.classifier_pothole_prob,
+        inference_time_ms=analysis.inference_time_ms,
+        latitude=analysis.latitude,
+        longitude=analysis.longitude,
+        saved_inspection_id=analysis.saved_inspection_id,
+        reporter_name=reporter_name,
+        reporter_contact=reporter_contact,
+        annotated_image_b64=analysis.annotated_image_b64,
+        gradcam_image_b64=analysis.gradcam_image_b64,
+        detections=analysis.detections,
+    )
+    gov_res = await submit_inspection_result_to_gov(submit_payload)
+    return {
+        "analysis": analysis.model_dump(),
+        "gov_ticket": gov_res["gov_ticket"],
+    }

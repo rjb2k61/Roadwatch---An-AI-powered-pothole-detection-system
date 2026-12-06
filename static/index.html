@@ -331,7 +331,8 @@
       text-transform: uppercase;
     }
     .field input[type="text"],
-    .field input[type="number"] {
+    .field input[type="number"],
+    .field select {
       width: 100%;
       padding: 9px 12px;
       background: #050a05;
@@ -570,6 +571,7 @@
       <a class="nav-link crimson" href="#sla">SEVERITY_SLA</a>
       <a class="nav-link" href="#pipeline">PIPELINE</a>
       <a class="nav-link" href="#workorders">WORK_ORDERS</a>
+      <a class="nav-link" href="/gov-portal" target="_blank">MOCK_GOV_PORTAL</a>
       <a class="nav-link" href="#faq">FAQ</a>
     </nav>
     <a class="nav-auth-btn" href="/docs" target="_blank">SWAGGER / API_DOCS</a>
@@ -588,10 +590,16 @@
         <button id="heroSampleBtn" class="hacker-cta-btn">[ RUN_SAMPLE_DEMO ]</button>
       </div>
 
-      <label class="terms-row">
-        <input type="checkbox" id="privacyCheck" checked />
-        <span>Enable <span class="hl">Zero-PII Privacy Redaction</span> (auto-blur faces &amp; license plates)</span>
-      </label>
+      <div style="display:flex; flex-direction:column; align-items:center; gap:8px; margin-bottom: 36px;">
+        <label class="terms-row" style="margin-bottom:0;">
+          <input type="checkbox" id="privacyCheck" checked />
+          <span>Enable <span class="hl">Zero-PII Privacy Redaction</span> (auto-blur faces &amp; license plates)</span>
+        </label>
+        <label class="terms-row" style="margin-bottom:0;">
+          <input type="checkbox" id="autoSubmitGovCheck" checked />
+          <span>Auto-Generate PDF &amp; Upload Complaint to <span class="hl">Mock Government Portal</span> when potholes detected</span>
+        </label>
+      </div>
 
       <div class="news-headlines">
         <div class="ticker-card">
@@ -626,6 +634,20 @@
           <div class="field">
             <label>Municipal Ward / Zone</label>
             <input type="text" id="wardNameInput" value="Ward 111 - Shantala Nagar" />
+          </div>
+          <div class="field">
+            <label>Gov Portal Jurisdiction</label>
+            <select id="zoneSelect">
+              <option value="East Zone" selected>East Zone</option>
+              <option value="Mahadevpura Zone">Mahadevpura Zone</option>
+              <option value="South Zone">South Zone</option>
+              <option value="West Zone">West Zone</option>
+              <option value="Bommanahalli Zone">Bommanahalli Zone</option>
+              <option value="Yelahanka Zone">Yelahanka Zone</option>
+              <option value="Rajarajeshwari Nagar Zone">Rajarajeshwari Nagar Zone</option>
+              <option value="Dasarahalli Zone">Dasarahalli Zone</option>
+              <option value="NHAI / National Highway">NHAI / National Highway</option>
+            </select>
           </div>
           <div class="field">
             <label>Confidence Threshold: <span id="confVal">0.35</span></label>
@@ -673,8 +695,12 @@
 
           <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
             <h4 style="color:var(--green);">&gt; PER-POTHOLE TELEMETRY TABLE</h4>
-            <button id="downloadCsvBtn" class="hacker-cta-btn" style="padding:8px 16px; font-size:0.82rem;">[ DOWNLOAD_CSV_REPORT ]</button>
+            <div style="display:flex; gap:10px; flex-wrap:wrap;">
+              <button id="submitGovBtn" class="hacker-cta-btn primary" style="padding:8px 16px; font-size:0.82rem;">[ GENERATE_PDF_&amp;_UPLOAD_TO_GOV ]</button>
+              <button id="downloadCsvBtn" class="hacker-cta-btn" style="padding:8px 16px; font-size:0.82rem;">[ DOWNLOAD_CSV_REPORT ]</button>
+            </div>
           </div>
+          <div id="govTicketBanner" class="sla-banner" style="display:none; margin-top:12px;" aria-live="polite"></div>
           <div style="overflow-x:auto;">
             <table>
               <thead>
@@ -879,6 +905,66 @@
     const confVal = document.getElementById('confVal');
     confSlider.addEventListener('input', () => { confVal.textContent = Number(confSlider.value).toFixed(2); });
 
+    function escapeHtml(val) {
+      return String(val ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    async function submitCurrentResultToGovPortal(data) {
+      if (!data) return;
+      const banner = document.getElementById('govTicketBanner');
+      banner.style.display = 'block';
+      banner.className = 'sla-banner';
+      banner.textContent = '> MOCK_GOV_PORTAL: Generating official PDF report & uploading grievance...';
+      try {
+        const res = await fetch('/api/v1/grievance/submit-result', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            source_name: data.source_name,
+            road_name: data.road_name,
+            ward_name: data.ward_name,
+            zone_name: document.getElementById('zoneSelect').value,
+            image_width: data.image_width,
+            image_height: data.image_height,
+            classifier_pothole_prob: data.classifier_pothole_prob,
+            inference_time_ms: data.inference_time_ms,
+            latitude: data.latitude,
+            longitude: data.longitude,
+            saved_inspection_id: data.saved_inspection_id,
+            annotated_image_b64: data.annotated_image_b64,
+            gradcam_image_b64: data.gradcam_image_b64,
+            detections: data.detections || [],
+          }),
+        });
+        const out = await res.json();
+        const t = out.gov_ticket;
+        if (t && t.ticket_ref) {
+          banner.innerHTML = `
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+              <div>
+                <div style="font-weight:700; color:var(--green);">&gt; MOCK_GOV_TICKET_FILED: ${escapeHtml(t.ticket_ref)} (${escapeHtml(t.status)})</div>
+                <div style="font-size:0.84rem; color:#d2ebd2;">Zone: ${escapeHtml(t.zone_name)} | Uploaded PDF: ${escapeHtml(t.pdf_filename)}</div>
+              </div>
+              <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                <a class="hacker-cta-btn primary" style="padding:6px 12px; font-size:0.78rem;" href="${escapeHtml(t.portal_url)}" target="_blank">[ OPEN_IN_MOCK_GOV_PORTAL ]</a>
+                <a class="hacker-cta-btn" style="padding:6px 12px; font-size:0.78rem;" href="${escapeHtml(t.pdf_url)}" target="_blank">[ VIEW_UPLOADED_PDF ]</a>
+              </div>
+            </div>
+          `;
+        } else {
+          banner.textContent = '> MOCK_GOV_PORTAL: Upload returned unexpected payload.';
+        }
+      } catch (err) {
+        banner.className = 'sla-banner high';
+        banner.textContent = '> MOCK_GOV_PORTAL ERROR: Could not reach grievance upload endpoint.';
+      }
+    }
+
     async function loadHealthAndWorkOrders() {
       try {
         const hRes = await fetch('/api/v1/health');
@@ -941,6 +1027,12 @@
         `).join('');
       }
       loadHealthAndWorkOrders();
+      const banner = document.getElementById('govTicketBanner');
+      if (document.getElementById('autoSubmitGovCheck').checked && data.pothole_count > 0) {
+        submitCurrentResultToGovPortal(data);
+      } else {
+        banner.style.display = 'none';
+      }
     }
 
     async function analyzeFile(file) {
@@ -979,6 +1071,10 @@
       e.preventDefault();
       dropzone.classList.remove('dragover');
       if (e.dataTransfer.files[0]) analyzeFile(e.dataTransfer.files[0]);
+    });
+
+    document.getElementById('submitGovBtn').addEventListener('click', () => {
+      if (lastResult) submitCurrentResultToGovPortal(lastResult);
     });
 
     document.getElementById('downloadCsvBtn').addEventListener('click', () => {

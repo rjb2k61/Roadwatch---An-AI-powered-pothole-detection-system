@@ -12,6 +12,7 @@ env/
 data/raw/*
 !data/raw/.gitkeep
 data/*.db
+data/gov_portal_reports/*.pdf
 data/processed_cls/
 data/data_abs.yaml
 data/processed/images/train/*

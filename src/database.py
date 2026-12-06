@@ -50,6 +50,37 @@ def init_db(db_path: Path = DEFAULT_DB_PATH) -> None:
             )
             """
         )
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS gov_tickets (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                ticket_ref TEXT UNIQUE NOT NULL,
+                created_at TEXT NOT NULL,
+                updated_at TEXT NOT NULL,
+                inspection_id INTEGER,
+                zone_name TEXT NOT NULL,
+                ward_name TEXT NOT NULL,
+                road_name TEXT NOT NULL,
+                pothole_count INTEGER NOT NULL,
+                total_area_ratio REAL NOT NULL,
+                severity TEXT NOT NULL,
+                priority_score REAL NOT NULL,
+                urgency_tier TEXT NOT NULL,
+                estimated_sqm REAL NOT NULL,
+                estimated_cost_inr REAL NOT NULL,
+                latitude REAL,
+                longitude REAL,
+                reporter_name TEXT DEFAULT 'RoadWatch AI Citizen',
+                reporter_contact TEXT DEFAULT '',
+                description TEXT NOT NULL,
+                status TEXT NOT NULL DEFAULT 'SUBMITTED',
+                pdf_filename TEXT NOT NULL,
+                pdf_path TEXT NOT NULL,
+                upload_channel TEXT NOT NULL DEFAULT 'http_api',
+                open311_payload_json TEXT NOT NULL
+            )
+            """
+        )
         conn.commit()
 
 
@@ -118,6 +149,37 @@ def save_inspection(
                 json.dumps(det_list),
             ),
         )
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS gov_tickets (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                ticket_ref TEXT UNIQUE NOT NULL,
+                created_at TEXT NOT NULL,
+                updated_at TEXT NOT NULL,
+                inspection_id INTEGER,
+                zone_name TEXT NOT NULL,
+                ward_name TEXT NOT NULL,
+                road_name TEXT NOT NULL,
+                pothole_count INTEGER NOT NULL,
+                total_area_ratio REAL NOT NULL,
+                severity TEXT NOT NULL,
+                priority_score REAL NOT NULL,
+                urgency_tier TEXT NOT NULL,
+                estimated_sqm REAL NOT NULL,
+                estimated_cost_inr REAL NOT NULL,
+                latitude REAL,
+                longitude REAL,
+                reporter_name TEXT DEFAULT 'RoadWatch AI Citizen',
+                reporter_contact TEXT DEFAULT '',
+                description TEXT NOT NULL,
+                status TEXT NOT NULL DEFAULT 'SUBMITTED',
+                pdf_filename TEXT NOT NULL,
+                pdf_path TEXT NOT NULL,
+                upload_channel TEXT NOT NULL DEFAULT 'http_api',
+                open311_payload_json TEXT NOT NULL
+            )
+            """
+        )
         conn.commit()
         return int(cur.lastrowid)
 
@@ -159,6 +221,37 @@ def delete_all_inspections(db_path: Path = DEFAULT_DB_PATH) -> None:
     init_db(db_path)
     with sqlite3.connect(str(db_path)) as conn:
         conn.execute("DELETE FROM inspections")
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS gov_tickets (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                ticket_ref TEXT UNIQUE NOT NULL,
+                created_at TEXT NOT NULL,
+                updated_at TEXT NOT NULL,
+                inspection_id INTEGER,
+                zone_name TEXT NOT NULL,
+                ward_name TEXT NOT NULL,
+                road_name TEXT NOT NULL,
+                pothole_count INTEGER NOT NULL,
+                total_area_ratio REAL NOT NULL,
+                severity TEXT NOT NULL,
+                priority_score REAL NOT NULL,
+                urgency_tier TEXT NOT NULL,
+                estimated_sqm REAL NOT NULL,
+                estimated_cost_inr REAL NOT NULL,
+                latitude REAL,
+                longitude REAL,
+                reporter_name TEXT DEFAULT 'RoadWatch AI Citizen',
+                reporter_contact TEXT DEFAULT '',
+                description TEXT NOT NULL,
+                status TEXT NOT NULL DEFAULT 'SUBMITTED',
+                pdf_filename TEXT NOT NULL,
+                pdf_path TEXT NOT NULL,
+                upload_channel TEXT NOT NULL DEFAULT 'http_api',
+                open311_payload_json TEXT NOT NULL
+            )
+            """
+        )
         conn.commit()
 
 
@@ -241,3 +334,145 @@ def seed_demo_inspections_if_empty(db_path: Path = DEFAULT_DB_PATH) -> int:
             db_path=db_path,
         )
     return len(samples)
+
+
+def generate_ticket_ref(db_path: Path = DEFAULT_DB_PATH) -> str:
+    """Generate a sequential, collision-safe municipal ticket reference (e.g. BBMP-RW-2026-0001)."""
+    init_db(db_path)
+    year = datetime.now().year
+    with sqlite3.connect(str(db_path)) as conn:
+        row = conn.execute("SELECT COUNT(*), COALESCE(MAX(id), 0) FROM gov_tickets").fetchone()
+        seq = max(int(row[0]), int(row[1])) + 1
+        candidate = f"BBMP-RW-{year}-{seq:04d}"
+        while conn.execute("SELECT 1 FROM gov_tickets WHERE ticket_ref = ?", (candidate,)).fetchone():
+            seq += 1
+            candidate = f"BBMP-RW-{year}-{seq:04d}"
+        return candidate
+
+
+def save_gov_ticket(
+    ticket_data: Dict[str, Any],
+    db_path: Path = DEFAULT_DB_PATH,
+) -> Dict[str, Any]:
+    """Persist a submitted mock government grievance ticket and return the stored record."""
+    init_db(db_path)
+    now_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    ticket_ref = str(ticket_data.get("ticket_ref") or generate_ticket_ref(db_path))
+    with sqlite3.connect(str(db_path)) as conn:
+        conn.row_factory = sqlite3.Row
+        cur = conn.cursor()
+        cur.execute(
+            """
+            INSERT INTO gov_tickets (
+                ticket_ref, created_at, updated_at, inspection_id,
+                zone_name, ward_name, road_name, pothole_count, total_area_ratio,
+                severity, priority_score, urgency_tier,
+                estimated_sqm, estimated_cost_inr, latitude, longitude,
+                reporter_name, reporter_contact, description, status,
+                pdf_filename, pdf_path, upload_channel, open311_payload_json
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                ticket_ref,
+                ticket_data.get("created_at") or now_str,
+                ticket_data.get("updated_at") or now_str,
+                ticket_data.get("inspection_id"),
+                str(ticket_data.get("zone_name") or "East Zone"),
+                str(ticket_data.get("ward_name") or "General Ward"),
+                str(ticket_data.get("road_name") or "Unspecified Road"),
+                int(ticket_data.get("pothole_count", 0)),
+                float(ticket_data.get("total_area_ratio", 0.0)),
+                str(ticket_data.get("severity") or "Low"),
+                float(ticket_data.get("priority_score", 0.0)),
+                str(ticket_data.get("urgency_tier") or "Preventive Seal & Patch"),
+                float(ticket_data.get("estimated_sqm", 0.0)),
+                float(ticket_data.get("estimated_cost_inr", 0.0)),
+                ticket_data.get("latitude"),
+                ticket_data.get("longitude"),
+                str(ticket_data.get("reporter_name") or "RoadWatch AI Citizen"),
+                str(ticket_data.get("reporter_contact") or ""),
+                str(ticket_data.get("description") or ""),
+                str(ticket_data.get("status") or "SUBMITTED"),
+                str(ticket_data.get("pdf_filename") or f"{ticket_ref}.pdf"),
+                str(ticket_data.get("pdf_path") or ""),
+                str(ticket_data.get("upload_channel") or "http_api"),
+                str(ticket_data.get("open311_payload_json") or "{}"),
+            ),
+        )
+        conn.commit()
+        row = conn.execute("SELECT * FROM gov_tickets WHERE id = ?", (cur.lastrowid,)).fetchone()
+        return dict(row)
+
+
+def list_gov_tickets(
+    limit: int = 100,
+    status: Optional[str] = None,
+    zone_name: Optional[str] = None,
+    db_path: Path = DEFAULT_DB_PATH,
+) -> List[Dict[str, Any]]:
+    """Return submitted mock government grievance tickets ordered by newest first."""
+    init_db(db_path)
+    clauses = []
+    params: List[Any] = []
+    if status:
+        clauses.append("status = ?")
+        params.append(status)
+    if zone_name:
+        clauses.append("zone_name = ?")
+        params.append(zone_name)
+    where_sql = f"WHERE {' AND '.join(clauses)}" if clauses else ""
+    params.append(limit)
+    with sqlite3.connect(str(db_path)) as conn:
+        conn.row_factory = sqlite3.Row
+        rows = conn.execute(
+            f"SELECT * FROM gov_tickets {where_sql} ORDER BY id DESC LIMIT ?",
+            tuple(params),
+        ).fetchall()
+        return [dict(r) for r in rows]
+
+
+def get_gov_ticket(
+    ticket_ref: str,
+    db_path: Path = DEFAULT_DB_PATH,
+) -> Optional[Dict[str, Any]]:
+    """Fetch a single mock government ticket by reference ID."""
+    init_db(db_path)
+    with sqlite3.connect(str(db_path)) as conn:
+        conn.row_factory = sqlite3.Row
+        row = conn.execute(
+            "SELECT * FROM gov_tickets WHERE ticket_ref = ?",
+            (ticket_ref,),
+        ).fetchone()
+        return dict(row) if row else None
+
+
+def update_gov_ticket_status(
+    ticket_ref: str,
+    new_status: str,
+    db_path: Path = DEFAULT_DB_PATH,
+) -> Optional[Dict[str, Any]]:
+    """Update status and updated_at of a mock government ticket; return updated row or None."""
+    init_db(db_path)
+    now_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    with sqlite3.connect(str(db_path)) as conn:
+        conn.row_factory = sqlite3.Row
+        cur = conn.execute(
+            "UPDATE gov_tickets SET status = ?, updated_at = ? WHERE ticket_ref = ?",
+            (new_status, now_str, ticket_ref),
+        )
+        conn.commit()
+        if cur.rowcount == 0:
+            return None
+        row = conn.execute(
+            "SELECT * FROM gov_tickets WHERE ticket_ref = ?",
+            (ticket_ref,),
+        ).fetchone()
+        return dict(row) if row else None
+
+
+def delete_all_gov_tickets(db_path: Path = DEFAULT_DB_PATH) -> None:
+    """Delete all mock government tickets (used in tests/reset)."""
+    init_db(db_path)
+    with sqlite3.connect(str(db_path)) as conn:
+        conn.execute("DELETE FROM gov_tickets")
+        conn.commit()

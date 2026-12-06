@@ -14,11 +14,20 @@ import streamlit as st
 
 from src.database import (
     delete_all_inspections,
+    get_gov_ticket,
     init_db,
     inspections_to_dataframe,
+    list_gov_tickets,
     list_inspections,
     save_inspection,
     seed_demo_inspections_if_empty,
+    update_gov_ticket_status,
+)
+from src.gov_portal import (
+    BBMP_ZONES,
+    VALID_TICKET_STATUSES,
+    infer_zone_from_ward,
+    upload_report_to_mock_gov_portal,
 )
 from src.evaluation_data import (
     get_confidence_threshold_sweep_df,
@@ -139,11 +148,17 @@ def render_sidebar():
         value=True,
         help="Automatically saves the inspection to the City Map & History database.",
     )
+    auto_submit_gov = st.sidebar.checkbox(
+        "Auto-Upload PDF to Mock Gov Portal",
+        value=False,
+        help="Automatically generates the official PDF report and uploads it to the Mock Government Portal when potholes are detected.",
+    )
 
     service = get_model_service()
     st.sidebar.markdown("---")
     st.sidebar.caption(f"**Active Detector Backend:**\n`{service.backend_name}`")
     st.sidebar.caption("**REST API Docs:** `http://localhost:8000/docs` (`uvicorn api:app`)")
+    st.sidebar.caption("**Mock Gov Portal:** `http://localhost:8000/gov-portal`")
     return (
         conf_thresh,
         low_pct / 100.0,
@@ -151,6 +166,7 @@ def render_sidebar():
         show_gradcam,
         privacy_blur,
         auto_save_db,
+        auto_submit_gov,
     )
 
 
@@ -165,6 +181,7 @@ def render_single_inspection(
     show_gradcam: bool,
     privacy_blur: bool,
     auto_save_db: bool,
+    auto_submit_gov: bool = False,
     gps_coords: Optional[Dict[str, float]] = None,
 ):
     faces_blurred, plates_blurred = 0, 0
@@ -184,10 +201,11 @@ def render_single_inspection(
     )
     est_sqm, est_cost = estimate_repair_area_and_cost(summary.total_area_ratio)
 
+    saved_inspection_id: Optional[int] = None
     if auto_save_db:
         lat = gps_coords.get("latitude") if gps_coords else None
         lon = gps_coords.get("longitude") if gps_coords else None
-        save_inspection(
+        saved_inspection_id = save_inspection(
             summary=summary,
             source_name=source_name,
             road_name=road_name,
@@ -276,6 +294,7 @@ def render_single_inspection(
             use_container_width=True,
         )
 
+        pdf_bytes: Optional[bytes] = None
         try:
             pdf_bytes = generate_pdf_report(
                 summary=summary,
@@ -297,6 +316,64 @@ def render_single_inspection(
             )
         except Exception as exc:
             st.warning(f"PDF generation unavailable: {exc}")
+
+    # Direct Upload to Mock Government Grievance Portal
+    st.markdown("---")
+    st.subheader("🏛️ File Civic Complaint to Mock Government Portal")
+    default_zone = infer_zone_from_ward(ward_name, road_name)
+    zone_idx = BBMP_ZONES.index(default_zone) if default_zone in BBMP_ZONES else 1
+    gz_c1, gz_c2, gz_c3 = st.columns([2, 2, 1.8])
+    selected_zone = gz_c1.selectbox(
+        "Municipal Jurisdiction / Zone",
+        options=BBMP_ZONES,
+        index=zone_idx,
+        key=f"zone_{source_name}",
+    )
+    reporter_name = gz_c2.text_input(
+        "Complainant Name",
+        value="RoadWatch AI Citizen",
+        key=f"reporter_{source_name}",
+    )
+    gz_c3.write("")
+    gz_c3.write("")
+    manual_submit = gz_c3.button(
+        "📤 Generate PDF & Upload to Gov Portal",
+        use_container_width=True,
+        key=f"submit_gov_{source_name}",
+    )
+
+    dedup_key = f"gov_submitted_{source_name}_{road_name}_{summary.pothole_count}_{round(summary.total_area_ratio, 4)}"
+    should_auto = auto_submit_gov and summary.pothole_count > 0 and dedup_key not in st.session_state
+
+    if (manual_submit or should_auto) and pdf_bytes:
+        lat_val = gps_coords.get("latitude") if gps_coords else None
+        lon_val = gps_coords.get("longitude") if gps_coords else None
+        ticket = upload_report_to_mock_gov_portal(
+            pdf_bytes=pdf_bytes,
+            road_name=road_name,
+            ward_name=ward_name,
+            zone_name=selected_zone,
+            pothole_count=summary.pothole_count,
+            total_area_ratio=summary.total_area_ratio,
+            severity=summary.overall_severity,
+            priority_score=summary.priority_score,
+            urgency_tier=tier_label,
+            estimated_sqm=est_sqm,
+            estimated_cost_inr=est_cost,
+            latitude=lat_val,
+            longitude=lon_val,
+            reporter_name=reporter_name,
+            inspection_id=saved_inspection_id,
+        )
+        st.session_state[dedup_key] = ticket
+
+    if dedup_key in st.session_state:
+        tk = st.session_state[dedup_key]
+        st.success(
+            f"**Complaint Uploaded to Mock Gov Portal!** Ticket ID: `{tk['ticket_ref']}` | "
+            f"Zone: `{tk['zone_name']}` | Channel: `{tk['upload_channel']}` | Status: `{tk['status']}` — "
+            f"Inspect in Tab **[ 06_MOCK_GOV_PORTAL ]** or at `http://localhost:8000/gov-portal?ticket={tk['ticket_ref']}`"
+        )
 
     if gps_coords:
         st.markdown("---")
@@ -326,6 +403,7 @@ def main():
         show_gradcam,
         privacy_blur,
         auto_save_db,
+        auto_submit_gov,
     ) = render_sidebar()
 
     tabs = st.tabs(
@@ -335,6 +413,7 @@ def main():
             "[ 03_VIDEO_FRAME_SCAN ]",
             "[ 04_CITY_MAP_HISTORY ]",
             "[ 05_MODEL_BENCHMARKS ]",
+            "[ 06_MOCK_GOV_PORTAL ]",
         ]
     )
 
@@ -364,6 +443,7 @@ def main():
             run_demo = st.button("🚀 1-Click Sample Road Demo", use_container_width=True)
 
         if uploaded_file is not None:
+            st.session_state["demo_active"] = False
             raw_bytes = uploaded_file.getvalue()
             valid, msg = validate_file(uploaded_file.name, len(raw_bytes), allow_video=False)
             if not valid:
@@ -383,27 +463,32 @@ def main():
                     show_gradcam=show_gradcam,
                     privacy_blur=privacy_blur,
                     auto_save_db=auto_save_db,
+                    auto_submit_gov=auto_submit_gov,
                     gps_coords=gps,
                 )
-        elif run_demo:
-            demo_img = create_synthetic_demo_image()
-            render_single_inspection(
-                rgb_img=demo_img,
-                source_name="sample_road_demo.jpg",
-                road_name=road_name,
-                ward_name=ward_name,
-                conf_thresh=conf_thresh,
-                low_thresh=low_thresh,
-                high_thresh=high_thresh,
-                show_gradcam=show_gradcam,
-                privacy_blur=privacy_blur,
-                auto_save_db=auto_save_db,
-                gps_coords={"latitude": float(manual_lat), "longitude": float(manual_lon)},
-            )
         else:
-            st.info(
-                "👆 Upload a road photo above or click **1-Click Sample Road Demo** to get an annotated inspection report within 3 clicks."
-            )
+            if run_demo:
+                st.session_state["demo_active"] = True
+            if st.session_state.get("demo_active", False):
+                demo_img = create_synthetic_demo_image()
+                render_single_inspection(
+                    rgb_img=demo_img,
+                    source_name="sample_road_demo.jpg",
+                    road_name=road_name,
+                    ward_name=ward_name,
+                    conf_thresh=conf_thresh,
+                    low_thresh=low_thresh,
+                    high_thresh=high_thresh,
+                    show_gradcam=show_gradcam,
+                    privacy_blur=privacy_blur,
+                    auto_save_db=auto_save_db,
+                    auto_submit_gov=auto_submit_gov,
+                    gps_coords={"latitude": float(manual_lat), "longitude": float(manual_lon)},
+                )
+            else:
+                st.info(
+                    "👆 Upload a road photo above or click **1-Click Sample Road Demo** to get an annotated inspection report within 3 clicks."
+                )
 
     # -----------------------------------------------------------------------
     # TAB 2: Batch Road Segment / Ward Inspector
@@ -647,6 +732,83 @@ def main():
                         ),
                         use_container_width=True,
                     )
+
+    # -----------------------------------------------------------------------
+    # TAB 6: Mock Government Civic Grievance Portal Intake & Officer Console
+    # -----------------------------------------------------------------------
+    with tabs[5]:
+        st.subheader("🏛️ Namma Bengaluru Civic Grievance Portal (Mock Government Gateway)")
+        st.info(
+            "**Why a Mock Government Portal?** Official civic portals (BBMP Sahaaya 2.0, CPGRAMS, NHAI Rajmargyatra) "
+            "do not publish open REST APIs for automated complaint injection. RoadWatch generates a formal municipal "
+            "PDF report and uploads it directly into this Open311-compatible Mock Government Portal (also hosted standalone "
+            "at `http://localhost:8000/gov-portal` when running `uvicorn api:app --port 8000`)."
+        )
+
+        tickets = list_gov_tickets(limit=200)
+        gk1, gk2, gk3, gk4 = st.columns(4)
+        gk1.metric("Grievances Received", len(tickets))
+        gk2.metric("High Severity (<48h)", sum(1 for t in tickets if t["severity"] == "High"))
+        gk3.metric(
+            "Active / Crew Assigned",
+            sum(1 for t in tickets if t["status"] in ("SUBMITTED", "UNDER_REVIEW", "CREW_ASSIGNED")),
+        )
+        gk4.metric("Resolved", sum(1 for t in tickets if t["status"] == "RESOLVED"))
+
+        if not tickets:
+            st.warning(
+                "No grievances uploaded yet. Analyze a road image (or run the 1-Click Sample Demo) in Tab 1 "
+                "and click **Generate PDF & Upload to Gov Portal**."
+            )
+        else:
+            t_df = pd.DataFrame(tickets)[
+                [
+                    "ticket_ref",
+                    "created_at",
+                    "zone_name",
+                    "ward_name",
+                    "road_name",
+                    "pothole_count",
+                    "severity",
+                    "priority_score",
+                    "urgency_tier",
+                    "estimated_cost_inr",
+                    "status",
+                    "upload_channel",
+                    "pdf_filename",
+                ]
+            ]
+            st.dataframe(t_df, use_container_width=True, hide_index=True)
+
+            st.markdown("#### 🔍 Municipal Officer Ticket Review & Uploaded PDF Download")
+            ticket_refs = [t["ticket_ref"] for t in tickets]
+            chosen_ref = st.selectbox("Select Grievance Ticket", options=ticket_refs)
+            chosen_tk = get_gov_ticket(chosen_ref)
+            if chosen_tk:
+                oc1, oc2, oc3 = st.columns([2, 1.5, 1.5])
+                oc1.markdown(
+                    f"**Road:** {chosen_tk['road_name']} ({chosen_tk['zone_name']})  \n"
+                    f"**Description:** {chosen_tk['description']}"
+                )
+                with oc2:
+                    cur_idx = VALID_TICKET_STATUSES.index(chosen_tk["status"]) if chosen_tk["status"] in VALID_TICKET_STATUSES else 0
+                    next_status = st.selectbox("Officer Status", options=list(VALID_TICKET_STATUSES), index=cur_idx)
+                    if st.button("Update Ticket Status", use_container_width=True):
+                        update_gov_ticket_status(chosen_ref, next_status)
+                        st.success(f"Updated `{chosen_ref}` to `{next_status}`")
+                        st.rerun()
+                with oc3:
+                    pdf_file = Path(chosen_tk["pdf_path"])
+                    if pdf_file.exists():
+                        st.download_button(
+                            label=f"📥 Download {chosen_tk['pdf_filename']}",
+                            data=pdf_file.read_bytes(),
+                            file_name=chosen_tk["pdf_filename"],
+                            mime="application/pdf",
+                            use_container_width=True,
+                        )
+                    else:
+                        st.caption("PDF file not found on local disk.")
 
 
 if __name__ == "__main__":
