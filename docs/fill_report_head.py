@@ -23,16 +23,16 @@ ABSTRACT_TEXT = (
     "Road surface deterioration and undetected potholes pose a severe threat to commuter safety and municipal "
     "infrastructure, particularly for two-wheeler riders across urban corridors. Conventional road inspection relies "
     "on manual visual patrols or costly laser-equipped survey vans, which lack scalability and lead to delayed, "
-    "unprioritized maintenance. This community project presents RoadWatch, a full-stack computer vision and decision-support "
-    "platform designed to turn ordinary road photographs and dashcam video frames into explainable inspection reports "
-    "without specialized hardware. The proposed system implements a two-stage deep learning pipeline trained on a "
-    "consolidated, deduplicated benchmark of 1,826 detection images (5,899 annotated potholes) and 1,047 classification "
-    "images. Stage A employs a MobileNetV2 classifier coupled with Grad-CAM visual explanations to screen road frames "
-    "(98.74% test accuracy, 0.9995 ROC-AUC), while Stage B deploys an augmented YOLOv8n object detector to localize "
-    "individual potholes (0.7544 test mAP@0.5, 0.7104 F1-score, 18.85 ms average CPU latency). Stage C automatically "
-    "redacts faces and license plates, computes a normalized damaged-area severity ratio and 0-100 repair priority score, "
-    "and assigns actionable municipal service-level agreements integrated across a Streamlit dashboard, FastAPI REST "
-    "service, SQLite inspection database, Folium GIS map, and automated CSV/PDF work-order exports."
+    "unprioritized maintenance. This community project presents RoadWatch, a full-stack computer vision and civic "
+    "grievance platform designed to turn ordinary road photographs and dashcam video frames into explainable inspection "
+    "reports without specialized hardware. The proposed system implements a two-stage deep learning pipeline trained on "
+    "a consolidated, deduplicated benchmark of 1,826 detection images (5,899 annotated potholes) and 1,047 classification "
+    "images. Stage A employs a MobileNetV2 classifier with Grad-CAM visual explanations (98.74% test accuracy, 0.9995 "
+    "ROC-AUC), while Stage B deploys an augmented YOLOv8n object detector (0.7544 test mAP@0.5, 0.7104 F1-score, "
+    "18.85 ms average CPU latency). Stage C redacts faces and license plates, computes a normalized damaged-area "
+    "severity ratio and 0-100 repair priority score, generates formatted PDF reports, and automatically uploads complaints "
+    "to an integrated Open311-compatible Mock Government Portal (since live civic portals lack open public REST APIs), "
+    "complete with Streamlit and FastAPI dashboards, SQLite ticket tracking, and interactive Folium GIS mapping."
 )
 
 TEAM = [
@@ -208,7 +208,7 @@ def build_report_head():
                 ("  5.1 System Architecture", "17"),
                 ("  5.2 Processing Flowchart & Equations", "18"),
                 ("  5.3 System Requirements & Tech Stack", "19"),
-                ("  5.4 Implementation Strategy", "20"),
+                ("  5.4 Mock Government Portal & Automated Upload", "19"),
                 ("  5.5 Expected Benefits to the Community", "20"),
                 ("Chapter 6: IMPLEMENTATION", "21"),
                 ("  6.1 Data Curation & Preprocessing Pipeline", "21"),
@@ -264,6 +264,7 @@ def build_report_head():
             abbr_entries = [
                 ("AI", "Artificial Intelligence"),
                 ("API", "Application Programming Interface"),
+                ("BBMP", "Bruhat Bengaluru Mahanagara Palike"),
                 ("CMRIT", "CMR Institute of Technology"),
                 ("CNN", "Convolutional Neural Network"),
                 ("CSV", "Comma-Separated Values"),
@@ -274,11 +275,13 @@ def build_report_head():
                 ("GPS", "Global Positioning System"),
                 ("Grad-CAM", "Gradient-weighted Class Activation Mapping"),
                 ("HoD", "Head of Department"),
+                ("HTTP", "Hypertext Transfer Protocol"),
                 ("IoU", "Intersection over Union"),
                 ("JSON", "JavaScript Object Notation"),
                 ("mAP", "Mean Average Precision"),
                 ("ML", "Machine Learning"),
                 ("MoRTH", "Ministry of Road Transport and Highways"),
+                ("Open311", "Open Civic Issue Tracking Standard"),
                 ("PDF", "Portable Document Format"),
                 ("REST", "Representational State Transfer"),
                 ("ROC-AUC", "Receiver Operating Characteristic Area Under Curve"),

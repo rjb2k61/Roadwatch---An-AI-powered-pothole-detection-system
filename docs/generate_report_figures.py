@@ -71,8 +71,8 @@ def fig_2_1_community_workflow():
     boxes = [
         (0.3, 1.35, 2.0, 1.5, "#eff6ff", "#2563eb", "1. Commuters &\nTwo-Wheeler Riders", "Capture road hazard\nphoto on smartphone\n(No special hardware)"),
         (2.75, 1.35, 2.1, 1.5, "#f5f3ff", "#7c3aed", "2. RoadWatch AI\nTriage Engine", "Privacy blur + MobileNetV2\n+ YOLOv8n localization +\nGrad-CAM explanation"),
-        (5.3, 1.35, 2.1, 1.5, "#fffbeb", "#d97706", "3. Municipal Ward\nEngineers", "Review Severity Ratio,\nPriority Score (0–100),\nSLA & Folium Map"),
-        (7.8, 1.35, 1.9, 1.5, "#ecfdf5", "#059669", "4. PWD /BBMP\nRepair Crews", "Execute targeted\npatchwork via CSV /\nPDF Work Order"),
+        (5.3, 1.35, 2.1, 1.5, "#fffbeb", "#d97706", "3. Automated PDF &\nPortal Upload", "Generates fpdf2 PDF &\nuploads via HTTP/Open311\nto Mock Gov Portal"),
+        (7.8, 1.35, 1.9, 1.5, "#ecfdf5", "#059669", "4. Municipal Officer\nDesk (/gov-portal)", "Issues Ticket BBMP-RW-,\nreviews PDF & assigns\nPWD/BBMP repair crew"),
     ]
     for x, y, w, h, fc, ec, title, desc in boxes:
         rect = FancyBboxPatch((x, y), w, h, boxstyle="round,pad=0.08,rounding_size=0.14", facecolor=fc, edgecolor=ec, linewidth=1.8)
@@ -122,9 +122,9 @@ def fig_5_1_system_architecture():
              "SLA Tier (<48h / 1-2 Wks / Preventive) + Area (m2) & INR Cost Estimate")
 
     # Layer 3: Presentation & Persistence
-    draw_box(0.3, 0.25, 2.8, 1.15, "#f8fafc", "#334155", "Web Interfaces", "Streamlit Dashboard (app.py)\n& FastAPI Portal (api.py +\nstatic/index.html + /docs)")
-    draw_box(3.6, 0.25, 2.8, 1.15, "#f8fafc", "#334155", "SQLite Persistence", "src/database.py\nroadwatch.db (inspections)\nWard Queue & Status Tracking")
-    draw_box(6.9, 0.25, 2.8, 1.15, "#f8fafc", "#334155", "Outputs & Exports", "src/report.py | PDF Report\nCSV Work Orders & Interactive\nFolium City GPS Map")
+    draw_box(0.3, 0.25, 2.8, 1.15, "#f8fafc", "#334155", "Web & Mock Gov Portals", "6-Tab Streamlit App (app.py)\nFastAPI Evadus UI (/)\n& Mock Gov Portal (/gov-portal)")
+    draw_box(3.6, 0.25, 2.8, 1.15, "#f8fafc", "#334155", "SQLite Persistence", "src/database.py\ninspections & gov_tickets\nBBMP-RW Ticket Statuses")
+    draw_box(6.9, 0.25, 2.8, 1.15, "#f8fafc", "#334155", "Outputs & Gov Upload", "src/report.py & gov_portal.py\nAuto PDF Upload (Open311)\nCSV & Folium City GPS Map")
 
     # Arrows Layer 1
     for x1, x2 in [(2.36, 2.64), (4.96, 5.24), (7.46, 7.74)]:

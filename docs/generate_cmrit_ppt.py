@@ -240,7 +240,7 @@ def build_presentation():
                     "4. SYSTEM ARCHITECTURE & METHODOLOGY",
                     "5. DATASET CURATION & TWO-STAGE ML PIPELINE",
                     "6. EXPERIMENTAL RESULTS, ABLATIONS & ERROR ANALYSIS",
-                    "7. FULL-STACK DEPLOYMENT & AUTOMATED TESTING",
+                    "7. FULL-STACK DEPLOYMENT, MOCK GOV PORTAL & TESTING",
                     "8. CONCLUSION & FUTURE SCOPE",
                 ],
                 font_size=20,
@@ -283,7 +283,7 @@ def build_presentation():
             "Curate deduplicated multi-source pothole datasets (1,826 det / 1,047 cls).",
             "Build Stage A MobileNetV2 + Grad-CAM explainability & Stage B YOLOv8n.",
             "Compute normalized damaged-area severity (Low/Medium/High) & SLA tier.",
-            "Deploy Streamlit UI, FastAPI REST, SQLite, Folium map & CSV/PDF reports.",
+            "Deploy Streamlit UI, FastAPI REST, SQLite & Mock Gov Portal PDF Upload.",
         ],
         title_color=NAVY,
     )
@@ -394,17 +394,42 @@ def build_presentation():
         s11, 8.05, 1.95, 4.7, 4.85,
         "Full-Stack Verification",
         [
-            "Streamlit 5-Tab Dashboard (Single, Batch/Video, Map, Eval, About)",
-            "FastAPI REST API (/api/v1/analyze, /benchmarks, /inspections)",
-            "Haar-Cascade Face & License Plate Auto-Redaction",
-            "SQLite Persistence + Interactive Folium City Map",
-            "Automated PDF & CSV Municipal Work-Order Reports",
-            "Pytest Verification: 12 / 12 Automated Tests Passing",
+            "Streamlit 6-Tab Dashboard (incl. [06_MOCK_GOV_PORTAL])",
+            "FastAPI Evadus UI (/) + Mock Gov Portal (/gov-portal)",
+            "Auto PDF Generation (fpdf2) & Multipart Open311 Upload",
+            "Haar-Cascade Privacy Blur + Folium City Map + SQLite",
+            "Offline local_direct Fallback When API Server Stopped",
+            "Pytest Verification: 16 / 16 Automated Tests Passing",
         ],
         title_color=NAVY,
     )
 
-    # --- Slide 12: Conclusion & Future Scope ---
+    # --- Slide 12: Mock Government Portal & Automated Upload ---
+    s12_gov = new_content_slide(prs, "MOCK GOVERNMENT PORTAL & AUTOMATED PDF UPLOAD")
+    add_card(
+        s12_gov, 0.55, 2.0, 5.9, 4.6,
+        "Why a Mock Government Portal?",
+        [
+            "Live Indian portals (BBMP Sahaaya 2.0, CPGRAMS, NHAI Rajmargyatra) do NOT publish open REST APIs.",
+            "Public portals enforce citizen mobile OTP logins, CAPTCHAs, or institutional NIC MoUs.",
+            "Bypassing OTP/CAPTCHA is unreliable and outside platform terms.",
+            "Solution: Built an Open311-compatible Civic Grievance Gateway (/gov-portal) to demonstrate true end-to-end automated filing.",
+        ],
+        title_color=RGBColor(185, 28, 28),
+    )
+    add_card(
+        s12_gov, 6.75, 2.0, 6.0, 4.6,
+        "Automated PDF Upload & Officer Desk",
+        [
+            "Generates formal FPDF2 report with bounding boxes, Grad-CAM & INR estimate.",
+            "Automatically uploads via POST /api/v1/gov-portal/tickets (multipart/form-data PDF + Open311 JSON).",
+            "Assigns sequential BBMP-RW-2026-xxxx Ticket IDs sorted by BBMP Zone.",
+            "Officer console supports inline PDF viewing, map pins & status tracking (SUBMITTED -> RESOLVED).",
+        ],
+        title_color=NAVY,
+    )
+
+    # --- Slide 13: Conclusion & Future Scope ---
     s12 = new_content_slide(prs, "CONCLUSION & FUTURE SCOPE")
     add_card(
         s12, 0.55, 2.0, 5.9, 4.6,
@@ -413,8 +438,8 @@ def build_presentation():
             "Delivered RoadWatch end-to-end with zero special hardware required.",
             "MobileNetV2 (98.74% Acc) + Grad-CAM makes predictions transparent.",
             "Augmented YOLOv8n achieves 0.7544 test mAP@0.5 (+9.95 pts over baseline).",
+            "Automated PDF grievance upload & 16/16 automated pytest suite pass.",
             "Directly advances UN SDGs 3 (Road Safety), 9 (Infrastructure), and 11.",
-            "Automated SLA triage helps municipal wards act first on High-risk stretches.",
         ],
         title_color=NAVY,
     )
@@ -426,12 +451,12 @@ def build_presentation():
             "Future: Integrate monocular depth estimation (MiDaS / Depth Anything).",
             "Expand training set with night-time, glare, and flooded Indian monsoon roads.",
             "Quantize weights (ONNX / TFLite INT8) for offline mobile field apps.",
-            "Connect municipal REST webhooks to civic grievance portals (BBMP Sahaaya).",
+            "Plug Open311 webhook into live BBMP Sahaaya / CPGRAMS APIs upon institutional approval.",
         ],
         title_color=ACCENT,
     )
 
-    # --- Slide 13: Thank You ---
+    # --- Slide 14: Thank You ---
     s13 = new_content_slide(prs, "THANK YOU")
     add_card(
         s13, 1.4, 2.25, 10.5, 3.9,

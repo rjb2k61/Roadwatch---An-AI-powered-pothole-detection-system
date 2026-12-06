@@ -278,7 +278,7 @@ def build_report_body():
     add_bullet(doc, "Dataset Consolidation: ", "Assemble a deduplicated, multi-source dataset of 1,826 detection images (5,899 pothole bounding boxes) and 1,047 classification images with zero cross-split leakage.")
     add_bullet(doc, "Two-Stage Computer Vision Pipeline: ", "Train and evaluate a MobileNetV2 classifier with Grad-CAM visual explanations (Stage A) alongside an augmented YOLOv8n object detector (Stage B) plus an offline OpenCV fallback.")
     add_bullet(doc, "Quantitative Severity & SLA Engine: ", "Compute a normalized damaged-area ratio, assign Low/Medium/High severity labels, calculate a 0-100 Repair Priority Score, and map segments to municipal Service-Level Agreements (Stage C).")
-    add_bullet(doc, "Privacy Compliance & Full-Stack Deployment: ", "Integrate automatic face and license-plate redaction, SQLite persistence, interactive Folium GPS mapping, and CSV/PDF export inside both a Streamlit portal and FastAPI REST API.")
+    add_bullet(doc, "Privacy Compliance, Full-Stack Deployment & Mock Gov Upload: ", "Integrate automatic face and license-plate redaction, SQLite persistence, interactive Folium GPS mapping, and automated CSV/PDF generation + direct upload to an Open311-compatible Mock Government Portal across both a 6-tab Streamlit portal and FastAPI REST API.")
 
     add_heading(doc, "1.4 Scope of the Project", level=1)
     add_body(
@@ -313,9 +313,9 @@ def build_report_body():
         [
             ["Deep Learning & Vision", "PyTorch, TorchVision, Ultralytics YOLOv8, OpenCV", "MobileNetV2 classification, YOLOv8n detection, fallback contour analysis, Haar redaction"],
             ["Explainability & Math", "Custom Grad-CAM (PyTorch hooks), NumPy, Scikit-learn", "Activation heatmaps, ROC-AUC/F1 metrics, bounding-box geometry"],
-            ["Web Application & API", "Streamlit, FastAPI, Uvicorn, Pydantic", "Interactive dashboard (5 operational tabs) & REST /api/v1 endpoints"],
-            ["Persistence & GIS Mapping", "SQLite3, Pandas, Folium, Pillow", "Municipal work-order ledger, EXIF GPS extraction, city map markers"],
-            ["Reporting & Verification", "FPDF2, Matplotlib, Pytest, Git", "Automated PDF/CSV work orders, training plots, 12-test automated suite"],
+            ["Web Application & API", "Streamlit, FastAPI, Uvicorn, Pydantic", "Interactive 6-tab dashboard, Evadus UI (/), Mock Gov Portal (/gov-portal) & REST API"],
+            ["Persistence & GIS Mapping", "SQLite3, Pandas, Folium, Pillow", "Municipal inspections & gov_tickets ledgers, EXIF GPS extraction, city map markers"],
+            ["Reporting & Verification", "FPDF2, Matplotlib, Pytest, Git", "Automated PDF/CSV work orders, multipart portal upload, 16-test automated suite"],
         ],
         col_widths=[1.6, 2.2, 2.2],
     )
@@ -481,8 +481,8 @@ def build_report_body():
             ["1. Community Study & Scoping", "Weeks 1–3", "Stakeholder analysis, problem framing, VTU 1BCP308 plan formulation"],
             ["2. Dataset Acquisition & Prep", "Weeks 4–5", "Kaggle dataset ingestion, XML-to-YOLO parsing, MD5 cross-split deduplication"],
             ["3. Model Training & Ablations", "Weeks 6–9", "MobileNetV2 (no_aug vs with_aug), YOLOv8n training, confidence sweep & error taxonomy"],
-            ["4. Full-Stack Engineering", "Weeks 10–12", "Severity/SLA engine, privacy filter, Streamlit Evadus UI, FastAPI, SQLite, PDF/CSV exports"],
-            ["5. Verification & Documentation", "Weeks 13–14", "12 automated pytest cases, live UI validation, GitHub push, CMRIT Report & PPT"],
+            ["4. Full-Stack Engineering", "Weeks 10–12", "Severity/SLA engine, privacy filter, 6-tab Streamlit UI, FastAPI, Mock Gov Portal & PDF auto-upload"],
+            ["5. Verification & Documentation", "Weeks 13–14", "16 automated pytest cases, live HTTP/UI validation, GitHub push, CMRIT Report & PPT"],
         ],
         col_widths=[1.8, 1.0, 3.2],
     )
@@ -495,7 +495,7 @@ def build_report_body():
         ["Team Member & USN", "Primary Engineering Focus", "Key Deliverables"],
         [
             ["Rijul Bhattacharjee (1CR25AI095)", "Deep Learning Pipeline, Data Curation & FastAPI Backend", "Kaggle prep scripts, MobileNetV2 + YOLOv8n training, FastAPI/Evadus portal, pytest suite"],
-            ["Shrijan Kumar Ojha (1CR25AI113)", "Severity/SLA Engine, Privacy Filter & Streamlit UI", "Stage C severity math, Haar redaction, 5-tab Streamlit dashboard, Folium city mapping"],
+            ["Shrijan Kumar Ojha (1CR25AI113)", "Severity/SLA Engine, Privacy Filter & Streamlit UI", "Stage C severity math, Haar redaction, 6-tab Streamlit dashboard, Folium city mapping"],
             ["Ravi Vadoni (1CR25AI094)", "Database Persistence, PDF/CSV Reporting & Evaluation", "SQLite roadwatch.db schema, FPDF2 work orders, error analysis documentation & report prep"],
         ],
         col_widths=[1.9, 1.9, 2.2],
@@ -613,6 +613,19 @@ def build_report_body():
         col_widths=[1.8, 1.9, 2.3],
     )
 
+    add_heading(doc, "5.4 Mock Government Civic Grievance Portal & Automated Upload", level=1)
+    add_body(
+        doc,
+        "Official Indian civic grievance platforms—including BBMP Sahaaya 2.0, Fix My Street, CPGRAMS (pgportal.gov.in), "
+        "Swachhata-MoHUA, and NHAI Rajmargyatra—do not publish open public REST APIs for automated third-party ticket "
+        "injection and instead enforce mobile OTP login, CAPTCHA gates, or institutional NIC credentials. To complete the "
+        "end-to-end automated reporting workflow legally and deterministically, RoadWatch implements an Open311-compatible "
+        "Mock Government Civic Grievance Portal (`/gov-portal` and `/api/v1/gov-portal/tickets`). Once ML detection completes, "
+        "RoadWatch generates the official FPDF2 report and dispatches it via multipart/form-data HTTP POST (`src/gov_portal.py`), "
+        "storing an Open311 JSON payload and assigning sequential ticket references (`BBMP-RW-YYYY-xxxx`) in SQLite (`gov_tickets`), "
+        "with automatic `local_direct` persistence fallback if Streamlit runs standalone without the FastAPI server.",
+    )
+
     # =========================================================================
     # CHAPTER 6: IMPLEMENTATION
     # =========================================================================
@@ -662,15 +675,16 @@ def build_report_body():
         "remains functional even in constrained environments without custom weights.",
     )
 
-    add_heading(doc, "6.4 Stage C: Privacy Redaction, Web UI, REST API & Reporting", level=1)
+    add_heading(doc, "6.4 Stage C: Privacy Redaction, Web UI, REST API & Mock Gov Portal", level=1)
     add_body(
         doc,
         "In `src/privacy.py`, OpenCV Haar cascades (`haarcascade_frontalface_default.xml` and `haarcascade_russian_plate_number.xml`) "
         "automatically Gaussian-blur faces and license plates prior to image display or PDF export. Application access is served "
-        "simultaneously through a 5-tab Evadus-themed Streamlit application (`app.py`: Single Inspection, Batch & Video, City Map "
-        "& History, Model Evaluation, About) and an asynchronous FastAPI service (`api.py` exposing `/`, `/api/v1/health`, "
-        "`/api/v1/analyze`, `/api/v1/sample-demo`, `/api/v1/benchmarks`, and `/api/v1/inspections`) backed by SQLite (`src/database.py`) "
-        "and FPDF2/CSV work-order generators (`src/report.py`).",
+        "simultaneously through a 6-tab Evadus-themed Streamlit application (`app.py`: Single Inspection, Batch Survey, Video "
+        "Scan, City Map & History, Model Benchmarks, and Mock Gov Portal) and an asynchronous FastAPI service (`api.py` exposing "
+        "`/`, `/gov-portal`, `/api/v1/health`, `/api/v1/analyze`, `/api/v1/sample-demo`, `/api/v1/benchmarks`, "
+        "`/api/v1/inspections`, `/api/v1/gov-portal/tickets`, `/api/v1/grievance/submit-result`, and `/api/v1/grievance/auto-submit`) "
+        "backed by SQLite (`inspections` and `gov_tickets`), Open311 PDF upload helpers (`src/gov_portal.py`), and `static/gov_portal.html`.",
     )
 
     # =========================================================================
@@ -689,10 +703,11 @@ def build_report_body():
     add_heading(doc, "7.2 Representative Test Cases & Execution Results", level=1)
     add_body(
         doc,
-        "Table 7.1 documents the 12 automated test functions executed after final codebase integration. All 12 test cases passed "
-        "without skipped or relaxed assertions (`12 passed` via `pytest roadwatch/tests/test_roadwatch.py -v`). Additionally, live "
-        "local server health checks confirmed FastAPI (`/api/v1/health` HTTP 200, `/api/v1/sample-demo` returning 3 potholes at "
-        "Medium severity) and Streamlit (`AppTest` executing cleanly with zero exceptions).",
+        "Table 7.1 documents the 16 automated test functions executed after integrating the Mock Government Portal and automated "
+        "PDF upload flow. All 16 test cases passed without skipped or relaxed assertions (`16 passed` via "
+        "`pytest roadwatch/tests/test_roadwatch.py -v`). Additionally, live server verification confirmed `/gov-portal` (HTTP 200), "
+        "1-shot `/api/v1/grievance/auto-submit` creating ticket `BBMP-RW-2026-0001`, inline PDF serving (`application/pdf`, `%PDF-`), "
+        "and Streamlit `AppTest` executing all 6 tabs with zero exceptions.",
     )
     add_table(
         doc,
@@ -709,6 +724,10 @@ def build_report_body():
             ["test_trained_models_and_gradcam_performance", "src/infer.py, gradcam.py", "Real YOLOv8n + MobileNetV2 + Grad-CAM overlay integrity", "Pass"],
             ["test_csv_and_pdf_report_generation", "src/report.py", "Valid non-empty CSV bytes and `%PDF-` binary output", "Pass"],
             ["test_evaluation_tables & test_fastapi_endpoints", "src/evaluation_data.py, api.py", "JSON metrics schema & HTTP 200 across API routes", "Pass"],
+            ["test_gov_tickets_db_lifecycle", "src/database.py", "gov_tickets CRUD, ticket_ref generation & status updates", "Pass"],
+            ["test_gov_portal_api_pdf_upload_and_status", "api.py, static/gov_portal.html", "Multipart PDF upload (201), inline PDF fetch & PATCH status", "Pass"],
+            ["test_grievance_auto_submit_endpoint", "api.py, src/gov_portal.py", "1-shot ML detection -> PDF generation -> Mock Gov ticket", "Pass"],
+            ["test_upload_report_fallback_when_api_offline", "src/gov_portal.py", "Graceful local_direct fallback when HTTP server offline", "Pass"],
         ],
         col_widths=[1.9, 1.3, 2.2, 0.6],
     )
@@ -870,11 +889,12 @@ def build_report_body():
     add_body(
         doc,
         "All core objectives of the RoadWatch community mini project were fulfilled: Stage A achieved 98.74% test accuracy and "
-        "0.9995 ROC-AUC, Stage B achieved 0.7544 mAP@0.5 at 18.85 ms CPU latency, Stage C unified automated severity/SLA triage, "
-        "and all 12 automated software tests passed. Future enhancements include: (1) monocular depth-estimation integration "
-        "(e.g., Depth Anything / MiDaS) to estimate cavity volume alongside 2D area; (2) fine-tuning on night-time and monsoon-wet "
-        "Indian road imagery; (3) INT8 ONNX/TFLite quantization for offline Android edge deployment; and (4) direct webhook "
-        "integration with municipal civic grievance portals such as BBMP Sahaaya.",
+        "0.9995 ROC-AUC, Stage B achieved 0.7544 mAP@0.5 at 18.85 ms CPU latency, Stage C unified severity/SLA triage with "
+        "automated PDF generation and direct upload to an Open311-compatible Mock Government Portal, and all 16 automated software "
+        "tests passed. Future enhancements include: (1) monocular depth-estimation integration (e.g., Depth Anything / MiDaS) to "
+        "estimate cavity volume alongside 2D area; (2) fine-tuning on night-time and monsoon-wet Indian road imagery; (3) INT8 "
+        "ONNX/TFLite quantization for offline Android edge deployment; and (4) swapping the Mock Gov Portal webhook URL for live "
+        "BBMP Sahaaya / CPGRAMS APIs once institutional MoU credentials are approved.",
     )
 
     # =========================================================================
@@ -933,13 +953,13 @@ cd roadwatch
 # Install dependencies (Python 3.10+ / verified on Python 3.14)
 python -m pip install -r requirements.txt
 
-# Run automated pytest verification suite (12 tests)
+# Run automated pytest verification suite (16 tests)
 python -m pytest tests/test_roadwatch.py -v
 
-# Launch interactive Streamlit Dashboard (http://localhost:8501)
+# Launch interactive 6-tab Streamlit Dashboard (http://localhost:8501)
 python -m streamlit run app.py
 
-# Launch FastAPI REST API + Portal (http://localhost:8000 & /docs)
+# Launch FastAPI REST API + Evadus UI + Mock Gov Portal (/, /gov-portal, /docs)
 python -m uvicorn api:app --port 8000""",
     )
 
