@@ -558,6 +558,339 @@
       color: var(--muted);
       font-size: 0.84rem;
     }
+
+    /* Auth Gate & Modals */
+    .auth-gate {
+      position: relative;
+      z-index: 5;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 100px 18px 48px;
+    }
+    .auth-card {
+      width: 100%;
+      max-width: 470px;
+      background: rgba(8, 16, 8, 0.92);
+      border: 1px solid var(--green-border);
+      border-radius: 10px;
+      padding: 28px;
+      box-shadow: 0 0 40px rgba(0, 255, 0, 0.14), inset 0 0 18px rgba(0, 0, 0, 0.7);
+    }
+    .auth-tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-bottom: 20px;
+    }
+    .auth-tab {
+      background: rgba(0, 255, 0, 0.05);
+      border: 1px solid rgba(0, 255, 0, 0.25);
+      color: var(--muted);
+      padding: 10px;
+      font-family: var(--mono);
+      font-size: 0.86rem;
+      font-weight: 700;
+      cursor: pointer;
+      border-radius: 4px;
+      transition: all 0.2s ease;
+    }
+    .auth-tab.active {
+      background: rgba(0, 255, 0, 0.16);
+      border-color: var(--green);
+      color: var(--green);
+      box-shadow: 0 0 14px rgba(0, 255, 0, 0.2);
+    }
+    .auth-field {
+      margin-bottom: 14px;
+    }
+    .auth-field label {
+      display: block;
+      font-size: 0.78rem;
+      color: var(--muted);
+      text-transform: uppercase;
+      margin-bottom: 6px;
+    }
+    .auth-field input {
+      width: 100%;
+      padding: 10px 12px;
+      background: rgba(0, 0, 0, 0.65);
+      border: 1px solid rgba(0, 255, 0, 0.3);
+      border-radius: 4px;
+      color: var(--text);
+      font-family: var(--mono);
+      font-size: 0.9rem;
+    }
+    .auth-field input:focus {
+      outline: none;
+      border-color: var(--green);
+      box-shadow: 0 0 10px rgba(0, 255, 0, 0.25);
+    }
+    .pw-wrap {
+      position: relative;
+      display: flex;
+      align-items: center;
+    }
+    .pw-wrap input { padding-right: 76px; }
+    .pw-toggle {
+      position: absolute;
+      right: 8px;
+      background: rgba(0, 255, 0, 0.1);
+      border: 1px solid rgba(0, 255, 0, 0.3);
+      color: var(--green);
+      font-family: var(--mono);
+      font-size: 0.72rem;
+      padding: 4px 8px;
+      border-radius: 3px;
+      cursor: pointer;
+    }
+    .auth-error {
+      display: none;
+      margin-bottom: 14px;
+      padding: 10px 12px;
+      border: 1px solid var(--crimson);
+      background: rgba(255, 47, 63, 0.12);
+      color: #ff8a93;
+      font-size: 0.84rem;
+      border-radius: 4px;
+    }
+    .auth-submit {
+      width: 100%;
+      padding: 12px;
+      background: rgba(0, 255, 0, 0.15);
+      border: 1px solid var(--green);
+      color: var(--green);
+      font-family: var(--mono);
+      font-weight: 700;
+      font-size: 0.92rem;
+      border-radius: 4px;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+    .auth-submit:hover:not(:disabled) {
+      background: rgba(0, 255, 0, 0.26);
+      color: #fff;
+      box-shadow: 0 0 18px rgba(0, 255, 0, 0.35);
+    }
+    .auth-submit:disabled { opacity: 0.55; cursor: not-allowed; }
+
+    /* Navbar User Pill */
+    .nav-right {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .user-pill {
+      display: none;
+      align-items: center;
+      gap: 8px;
+      padding: 5px 12px;
+      border: 1px solid rgba(0, 255, 0, 0.45);
+      border-radius: 999px;
+      background: rgba(0, 255, 0, 0.08);
+      color: var(--text);
+      font-family: var(--mono);
+      font-size: 0.8rem;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+    .user-pill:hover {
+      border-color: var(--green);
+      box-shadow: 0 0 14px rgba(0, 255, 0, 0.3);
+    }
+    .user-avatar {
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      background: var(--green);
+      color: #050a05;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 900;
+      font-size: 0.74rem;
+    }
+
+    /* History Dashboard */
+    .history-toolbar {
+      display: grid;
+      grid-template-columns: 2fr 1fr 1fr auto;
+      gap: 12px;
+      margin-bottom: 18px;
+      align-items: end;
+    }
+    .history-summary-bar {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+    .history-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+      gap: 16px;
+    }
+    .history-card {
+      background: rgba(6, 14, 6, 0.88);
+      border: 1px solid rgba(0, 255, 0, 0.28);
+      border-radius: 8px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      transition: border-color 0.2s ease, transform 0.2s ease;
+    }
+    .history-card:hover {
+      border-color: var(--green);
+      transform: translateY(-2px);
+    }
+    .history-thumb {
+      width: 100%;
+      height: 170px;
+      object-fit: cover;
+      background: #040804;
+      border-bottom: 1px solid rgba(0, 255, 0, 0.2);
+    }
+    .history-thumb-placeholder {
+      width: 100%;
+      height: 170px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: #050b05;
+      color: var(--muted);
+      font-size: 0.8rem;
+      border-bottom: 1px solid rgba(0, 255, 0, 0.2);
+    }
+    .history-body {
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      flex: 1;
+    }
+    .history-meta {
+      font-size: 0.8rem;
+      color: var(--muted);
+      line-height: 1.45;
+    }
+    .history-actions {
+      display: flex;
+      gap: 8px;
+      margin-top: auto;
+      padding-top: 8px;
+    }
+    .btn-danger {
+      padding: 6px 12px;
+      border: 1px solid rgba(255, 47, 63, 0.55);
+      background: rgba(255, 47, 63, 0.1);
+      color: #ff6b77;
+      font-family: var(--mono);
+      font-size: 0.78rem;
+      border-radius: 4px;
+      cursor: pointer;
+    }
+    .btn-danger:hover {
+      background: rgba(255, 47, 63, 0.25);
+      color: #fff;
+    }
+    .empty-state {
+      text-align: center;
+      padding: 44px 20px;
+      border: 1px dashed rgba(0, 255, 0, 0.3);
+      border-radius: 8px;
+      color: var(--muted);
+    }
+    .badge-sev {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 3px;
+      font-size: 0.74rem;
+      font-weight: 700;
+      border: 1px solid currentColor;
+    }
+
+    /* Modals (Profile, Detection Details, Delete Confirm) */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 2000;
+      background: rgba(0, 0, 0, 0.78);
+      backdrop-filter: blur(5px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal-card {
+      width: 100%;
+      max-width: 680px;
+      max-height: 90vh;
+      overflow-y: auto;
+      background: #081208;
+      border: 1px solid var(--green);
+      border-radius: 10px;
+      padding: 24px;
+      box-shadow: 0 0 36px rgba(0, 255, 0, 0.22);
+    }
+    .modal-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 16px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid rgba(0, 255, 0, 0.22);
+    }
+    .modal-close {
+      background: transparent;
+      border: 1px solid rgba(0, 255, 0, 0.35);
+      color: var(--green);
+      font-family: var(--mono);
+      padding: 4px 10px;
+      border-radius: 4px;
+      cursor: pointer;
+    }
+    .profile-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+    .profile-item {
+      padding: 12px;
+      background: rgba(0, 255, 0, 0.04);
+      border: 1px solid rgba(0, 255, 0, 0.2);
+      border-radius: 6px;
+    }
+    .profile-item .lbl {
+      font-size: 0.72rem;
+      color: var(--muted);
+      text-transform: uppercase;
+      margin-bottom: 4px;
+    }
+    .profile-item .val {
+      font-size: 0.95rem;
+      color: var(--text);
+      font-weight: 700;
+      word-break: break-word;
+    }
+    .loading-inline {
+      display: none;
+      margin: 12px 0;
+      padding: 10px 14px;
+      border: 1px solid var(--cyan);
+      background: rgba(0, 245, 255, 0.08);
+      color: var(--cyan);
+      border-radius: 4px;
+      font-size: 0.86rem;
+    }
+    @media (max-width: 768px) {
+      .history-toolbar { grid-template-columns: 1fr; }
+      .header { padding: 10px 14px; }
+      .nav-links { gap: 10px; }
+      .nav-link { font-size: 11.5px; }
+    }
   </style>
 </head>
 <body>
@@ -566,18 +899,89 @@
 
   <header class="header" id="navbar">
     <a href="#" class="brand-icon">&gt;_ RW // V3</a>
-    <nav class="nav-links">
+    <nav class="nav-links" id="navLinks" style="display:none;">
       <a class="nav-link" href="#inspector">INSPECT</a>
+      <a class="nav-link" href="#history">HISTORY</a>
       <a class="nav-link crimson" href="#sla">SEVERITY_SLA</a>
       <a class="nav-link" href="#pipeline">PIPELINE</a>
       <a class="nav-link" href="#workorders">WORK_ORDERS</a>
       <a class="nav-link" href="/gov-portal" target="_blank">MOCK_GOV_PORTAL</a>
       <a class="nav-link" href="#faq">FAQ</a>
     </nav>
-    <a class="nav-auth-btn" href="/docs" target="_blank">SWAGGER / API_DOCS</a>
+    <div class="nav-right">
+      <button type="button" class="user-pill" id="navUserBtn" title="View User Profile &amp; Logout">
+        <span class="user-avatar" id="navUserAvatar">U</span>
+        <span id="navUserName">User</span>
+      </button>
+      <a class="nav-auth-btn" href="/docs" target="_blank">API_DOCS</a>
+    </div>
   </header>
 
-  <main class="container">
+  <!-- AUTHENTICATION GATE (PROTECTED WORKSPACE) -->
+  <section class="auth-gate" id="authGate">
+    <div class="auth-card">
+      <div class="console-bar" style="margin-bottom:18px;">
+        <span>roadwatch / auth_gateway</span>
+        <span class="pill">SECURE_SESSION</span>
+      </div>
+      <h2 style="color:var(--green); font-size:1.35rem; margin-bottom:6px;">&gt; ACCESS_ROADWATCH_CONSOLE</h2>
+      <p style="color:var(--muted); font-size:0.84rem; margin-bottom:18px;">
+        Sign in or create an account to run pothole inspections and access your private detection history.
+      </p>
+
+      <div class="auth-tabs">
+        <button type="button" class="auth-tab active" id="tabSignIn">[ SIGN_IN ]</button>
+        <button type="button" class="auth-tab" id="tabSignUp">[ SIGN_UP ]</button>
+      </div>
+
+      <div class="auth-error" id="authErrorBox" role="alert"></div>
+
+      <!-- Sign In Form -->
+      <form id="loginForm" novalidate>
+        <div class="auth-field">
+          <label for="loginEmail">Email Address</label>
+          <input type="email" id="loginEmail" placeholder="engineer@roadwatch.ai" autocomplete="email" required />
+        </div>
+        <div class="auth-field">
+          <label for="loginPassword">Password</label>
+          <div class="pw-wrap">
+            <input type="password" id="loginPassword" placeholder="Enter your password" autocomplete="current-password" required />
+            <button type="button" class="pw-toggle" data-target="loginPassword">SHOW</button>
+          </div>
+        </div>
+        <button type="submit" class="auth-submit" id="loginSubmitBtn">[ AUTHENTICATE_SESSION ]</button>
+      </form>
+
+      <!-- Sign Up Form -->
+      <form id="registerForm" style="display:none;" novalidate>
+        <div class="auth-field">
+          <label for="regName">Full Name</label>
+          <input type="text" id="regName" placeholder="Alex Rivera" autocomplete="name" required />
+        </div>
+        <div class="auth-field">
+          <label for="regEmail">Email Address</label>
+          <input type="email" id="regEmail" placeholder="alex@roadwatch.ai" autocomplete="email" required />
+        </div>
+        <div class="auth-field">
+          <label for="regPassword">Password (min 8 characters)</label>
+          <div class="pw-wrap">
+            <input type="password" id="regPassword" placeholder="Create a strong password" autocomplete="new-password" required />
+            <button type="button" class="pw-toggle" data-target="regPassword">SHOW</button>
+          </div>
+        </div>
+        <div class="auth-field">
+          <label for="regConfirmPassword">Confirm Password</label>
+          <div class="pw-wrap">
+            <input type="password" id="regConfirmPassword" placeholder="Re-enter password" autocomplete="new-password" required />
+            <button type="button" class="pw-toggle" data-target="regConfirmPassword">SHOW</button>
+          </div>
+        </div>
+        <button type="submit" class="auth-submit" id="registerSubmitBtn">[ CREATE_ACCOUNT ]</button>
+      </form>
+    </div>
+  </section>
+
+  <main class="container" id="appWorkspace" style="display:none;">
     <!-- HERO SECTION -->
     <section class="hero">
       <div class="hero-block-logo">ROADWATCH</div>
@@ -663,6 +1067,8 @@
           </p>
         </div>
 
+        <div class="loading-inline" id="inspectorStatusBox"></div>
+
         <div id="resultsArea" style="display:none;">
           <div class="kpi-grid">
             <div class="kpi-box"><div class="kpi-label">Potholes Found</div><div class="kpi-value" id="kpiCount">0</div></div>
@@ -717,6 +1123,54 @@
             </table>
           </div>
         </div>
+      </div>
+    </section>
+
+    <!-- USER DETECTION HISTORY DASHBOARD -->
+    <section id="history">
+      <h2 class="manifesto-title">MY_DETECTION_HISTORY</h2>
+      <div class="terminal-panel">
+        <div class="console-bar">
+          <span>sqlite / private_user_detection_archive</span>
+          <button type="button" id="refreshHistoryBtn" class="hacker-cta-btn" style="padding:5px 12px; font-size:0.78rem;">[ REFRESH_HISTORY ]</button>
+        </div>
+
+        <div class="history-summary-bar">
+          <div class="kpi-box">
+            <div class="kpi-label">Total Saved Detections</div>
+            <div class="kpi-value" id="histTotalDetections">0</div>
+          </div>
+          <div class="kpi-box">
+            <div class="kpi-label">Total Potholes Detected</div>
+            <div class="kpi-value" id="histTotalPotholes">0</div>
+          </div>
+          <div class="kpi-box">
+            <div class="kpi-label">Showing Records</div>
+            <div class="kpi-value" id="histShowingCount">0</div>
+          </div>
+        </div>
+
+        <div class="history-toolbar">
+          <div class="field">
+            <label for="historySearchInput">Search Location / Road / Severity</label>
+            <input type="text" id="historySearchInput" placeholder="e.g. MG Road, Ward 111, High..." />
+          </div>
+          <div class="field">
+            <label for="historyDateFrom">From Date</label>
+            <input type="date" id="historyDateFrom" />
+          </div>
+          <div class="field">
+            <label for="historyDateTo">To Date</label>
+            <input type="date" id="historyDateTo" />
+          </div>
+          <div style="display:flex; gap:8px;">
+            <button type="button" id="historyFilterBtn" class="hacker-cta-btn primary" style="padding:10px 14px; font-size:0.8rem;">[ FILTER ]</button>
+            <button type="button" id="historyClearFilterBtn" class="hacker-cta-btn" style="padding:10px 12px; font-size:0.8rem;">[ CLEAR ]</button>
+          </div>
+        </div>
+
+        <div class="loading-inline" id="historyStatusBox"></div>
+        <div id="historyContainer"></div>
       </div>
     </section>
 
@@ -833,6 +1287,66 @@
       </div>
     </section>
   </main>
+
+  <!-- USER PROFILE MODAL -->
+  <div class="modal-backdrop" id="profileModal" role="dialog" aria-modal="true" aria-labelledby="profileModalTitle">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 id="profileModalTitle" style="color:var(--green);">&gt; USER_PROFILE // ACCOUNT_TELEMETRY</h3>
+        <button type="button" class="modal-close" data-close-modal="profileModal">[ X ]</button>
+      </div>
+      <div class="profile-grid">
+        <div class="profile-item">
+          <div class="lbl">Full Name</div>
+          <div class="val" id="profName">-</div>
+        </div>
+        <div class="profile-item">
+          <div class="lbl">Email Address</div>
+          <div class="val" id="profEmail">-</div>
+        </div>
+        <div class="profile-item">
+          <div class="lbl">Total Potholes Detected</div>
+          <div class="val" id="profPotholes" style="color:var(--green);">0</div>
+        </div>
+        <div class="profile-item">
+          <div class="lbl">Account Created</div>
+          <div class="val" id="profCreatedAt">-</div>
+        </div>
+      </div>
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+        <span style="color:var(--muted); font-size:0.8rem;">Session is encrypted &amp; isolated to your account.</span>
+        <button type="button" id="logoutBtn" class="btn-danger" style="padding:10px 18px; font-size:0.86rem;">[ LOGOUT_SESSION ]</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- DETECTION DETAIL MODAL -->
+  <div class="modal-backdrop" id="detailModal" role="dialog" aria-modal="true" aria-labelledby="detailModalTitle">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 id="detailModalTitle" style="color:var(--green);">&gt; DETECTION_DETAILS</h3>
+        <button type="button" class="modal-close" data-close-modal="detailModal">[ X ]</button>
+      </div>
+      <div id="detailModalBody"></div>
+    </div>
+  </div>
+
+  <!-- DELETE CONFIRMATION MODAL -->
+  <div class="modal-backdrop" id="deleteConfirmModal" role="dialog" aria-modal="true" aria-labelledby="deleteModalTitle">
+    <div class="modal-card" style="max-width:440px;">
+      <div class="modal-header">
+        <h3 id="deleteModalTitle" style="color:var(--crimson);">&gt; CONFIRM_DELETION</h3>
+        <button type="button" class="modal-close" data-close-modal="deleteConfirmModal">[ X ]</button>
+      </div>
+      <p style="color:var(--text); font-size:0.9rem; margin-bottom:18px;" id="deleteConfirmText">
+        Are you sure you want to permanently delete this detection record? This action cannot be undone.
+      </p>
+      <div style="display:flex; justify-content:flex-end; gap:10px;">
+        <button type="button" class="hacker-cta-btn" style="padding:8px 16px; font-size:0.82rem;" data-close-modal="deleteConfirmModal">[ CANCEL ]</button>
+        <button type="button" id="confirmDeleteBtn" class="btn-danger" style="padding:8px 16px; font-size:0.82rem;">[ DELETE_RECORD ]</button>
+      </div>
+    </div>
+  </div>
 
   <footer>
     ROADWATCH // VTU COMMUNITY &amp; SOCIETAL PROJECT (1BCP308) // DECISION SUPPORT SYSTEM
@@ -1002,8 +1516,8 @@
       document.getElementById('kpiCost').textContent = `INR ${Number(data.estimated_cost_inr).toLocaleString()}`;
       document.getElementById('kpiLatency').textContent = `${data.inference_time_ms.toFixed(0)} ms`;
 
-      const banner = document.getElementById('slaBanner');
-      banner.className = 'sla-banner ' + (data.overall_severity === 'High' ? 'high' : data.overall_severity === 'Medium' ? 'medium' : '');
+      const slaBanner = document.getElementById('slaBanner');
+      slaBanner.className = 'sla-banner ' + (data.overall_severity === 'High' ? 'high' : data.overall_severity === 'Medium' ? 'medium' : '');
       document.getElementById('slaTierText').textContent = `> MAINTENANCE_SLA: ${data.urgency_tier}`;
       document.getElementById('slaActionText').textContent = `> CIVIL_ACTION: ${data.recommended_action}`;
 
@@ -1022,43 +1536,81 @@
             <td>${d.confidence.toFixed(2)}</td>
             <td>${Math.round(d.area_px)}</td>
             <td>${(d.area_ratio * 100).toFixed(2)}%</td>
-            <td style="font-weight:700;">${d.severity}</td>
+            <td style="font-weight:700;">${escapeHtml(d.severity)}</td>
           </tr>
         `).join('');
       }
       loadHealthAndWorkOrders();
-      const banner = document.getElementById('govTicketBanner');
+      if (currentUser && data.pothole_count > 0) {
+        loadDetectionHistory();
+        refreshUserProfile();
+      }
+      const govBanner = document.getElementById('govTicketBanner');
       if (document.getElementById('autoSubmitGovCheck').checked && data.pothole_count > 0) {
         submitCurrentResultToGovPortal(data);
       } else {
-        banner.style.display = 'none';
+        govBanner.style.display = 'none';
       }
     }
 
+    function setInspectorStatus(msg, isError = false) {
+      const box = document.getElementById('inspectorStatusBox');
+      if (!msg) {
+        box.style.display = 'none';
+        box.textContent = '';
+        return;
+      }
+      box.style.display = 'block';
+      box.style.borderColor = isError ? 'var(--crimson)' : 'var(--cyan)';
+      box.style.color = isError ? '#ff8a93' : 'var(--cyan)';
+      box.style.background = isError ? 'rgba(255,47,63,0.1)' : 'rgba(0,245,255,0.08)';
+      box.textContent = msg;
+    }
+
     async function analyzeFile(file) {
-      const fd = new FormData();
-      fd.append('file', file);
-      fd.append('conf_threshold', confSlider.value);
-      fd.append('apply_privacy_blur', document.getElementById('privacyCheck').checked);
-      fd.append('save_to_db', 'true');
-      fd.append('include_images', 'true');
-      fd.append('road_name', document.getElementById('roadNameInput').value);
-      fd.append('ward_name', document.getElementById('wardNameInput').value);
-      const res = await fetch('/api/v1/analyze', { method: 'POST', body: fd });
-      const data = await res.json();
-      renderAnalysis(data);
+      setInspectorStatus('> RUNNING_TWO_STAGE_INFERENCE... Please wait.');
+      try {
+        const fd = new FormData();
+        fd.append('file', file);
+        fd.append('conf_threshold', confSlider.value);
+        fd.append('apply_privacy_blur', document.getElementById('privacyCheck').checked);
+        fd.append('save_to_db', 'true');
+        fd.append('include_images', 'true');
+        fd.append('road_name', document.getElementById('roadNameInput').value);
+        fd.append('ward_name', document.getElementById('wardNameInput').value);
+        const res = await apiFetch('/api/v1/analyze', { method: 'POST', body: fd });
+        const data = await res.json();
+        if (!res.ok) {
+          setInspectorStatus(`> ERROR: ${data.detail || 'Analysis failed.'}`, true);
+          return;
+        }
+        setInspectorStatus('');
+        renderAnalysis(data);
+      } catch (err) {
+        setInspectorStatus('> NETWORK_ERROR: Could not reach analysis endpoint.', true);
+      }
     }
 
     document.getElementById('heroSampleBtn').addEventListener('click', async () => {
       document.getElementById('inspector').scrollIntoView({ behavior: 'smooth' });
-      const fd = new FormData();
-      fd.append('conf_threshold', confSlider.value);
-      fd.append('apply_privacy_blur', document.getElementById('privacyCheck').checked);
-      fd.append('road_name', document.getElementById('roadNameInput').value);
-      fd.append('ward_name', document.getElementById('wardNameInput').value);
-      const res = await fetch('/api/v1/sample-demo', { method: 'POST', body: fd });
-      const data = await res.json();
-      renderAnalysis(data);
+      setInspectorStatus('> RUNNING_SYNTHETIC_DEMO_INSPECTION...');
+      try {
+        const fd = new FormData();
+        fd.append('conf_threshold', confSlider.value);
+        fd.append('apply_privacy_blur', document.getElementById('privacyCheck').checked);
+        fd.append('road_name', document.getElementById('roadNameInput').value);
+        fd.append('ward_name', document.getElementById('wardNameInput').value);
+        const res = await apiFetch('/api/v1/sample-demo', { method: 'POST', body: fd });
+        const data = await res.json();
+        if (!res.ok) {
+          setInspectorStatus(`> ERROR: ${data.detail || 'Demo inspection failed.'}`, true);
+          return;
+        }
+        setInspectorStatus('');
+        renderAnalysis(data);
+      } catch (err) {
+        setInspectorStatus('> NETWORK_ERROR: Could not reach demo endpoint.', true);
+      }
     });
 
     const dropzone = document.getElementById('dropzone');
@@ -1092,7 +1644,451 @@
     });
 
     document.getElementById('refreshDbBtn').addEventListener('click', loadHealthAndWorkOrders);
-    loadHealthAndWorkOrders();
+
+    // 5. Authentication, Profile & User-Specific History Management
+    const TOKEN_KEY = 'roadwatch_auth_token';
+    let currentUser = null;
+    let cachedHistory = [];
+    let pendingDeleteId = null;
+
+    function getAuthToken() {
+      return localStorage.getItem(TOKEN_KEY) || '';
+    }
+
+    function setAuthToken(token) {
+      if (token) {
+        localStorage.setItem(TOKEN_KEY, token);
+      } else {
+        localStorage.removeItem(TOKEN_KEY);
+      }
+    }
+
+    async function apiFetch(url, options = {}) {
+      const headers = new Headers(options.headers || {});
+      const token = getAuthToken();
+      if (token) {
+        headers.set('Authorization', `Bearer ${token}`);
+      }
+      const res = await fetch(url, {
+        ...options,
+        headers,
+        credentials: 'same-origin',
+      });
+      if (res.status === 401 && currentUser) {
+        handleSessionExpired();
+      }
+      return res;
+    }
+
+    function showAuthError(msg) {
+      const box = document.getElementById('authErrorBox');
+      if (!msg) {
+        box.style.display = 'none';
+        box.textContent = '';
+        return;
+      }
+      box.style.display = 'block';
+      box.textContent = `> AUTH_ERROR: ${msg}`;
+    }
+
+    function switchAuthTab(mode) {
+      showAuthError('');
+      const isSignIn = mode === 'signin';
+      document.getElementById('tabSignIn').classList.toggle('active', isSignIn);
+      document.getElementById('tabSignUp').classList.toggle('active', !isSignIn);
+      document.getElementById('loginForm').style.display = isSignIn ? 'block' : 'none';
+      document.getElementById('registerForm').style.display = isSignIn ? 'none' : 'block';
+    }
+
+    document.getElementById('tabSignIn').addEventListener('click', () => switchAuthTab('signin'));
+    document.getElementById('tabSignUp').addEventListener('click', () => switchAuthTab('signup'));
+
+    document.querySelectorAll('.pw-toggle').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const input = document.getElementById(btn.dataset.target);
+        if (!input) return;
+        const isPw = input.type === 'password';
+        input.type = isPw ? 'text' : 'password';
+        btn.textContent = isPw ? 'HIDE' : 'SHOW';
+      });
+    });
+
+    function openModal(id) {
+      document.getElementById(id).classList.add('open');
+    }
+    function closeModal(id) {
+      document.getElementById(id).classList.remove('open');
+    }
+    document.querySelectorAll('[data-close-modal]').forEach(btn => {
+      btn.addEventListener('click', () => closeModal(btn.dataset.closeModal));
+    });
+    document.querySelectorAll('.modal-backdrop').forEach(backdrop => {
+      backdrop.addEventListener('click', e => {
+        if (e.target === backdrop) backdrop.classList.remove('open');
+      });
+    });
+
+    function updateProfileUI(user) {
+      currentUser = user;
+      const initials = (user.name || 'U')
+        .split(/\s+/)
+        .map(p => p[0])
+        .join('')
+        .slice(0, 2)
+        .toUpperCase();
+      document.getElementById('navUserAvatar').textContent = initials || 'U';
+      document.getElementById('navUserName').textContent = user.name || user.email;
+      document.getElementById('profName').textContent = user.name || '-';
+      document.getElementById('profEmail').textContent = user.email || '-';
+      document.getElementById('profPotholes').textContent = String(user.total_potholes_detected ?? 0);
+      document.getElementById('profCreatedAt').textContent = user.created_at
+        ? new Date(user.created_at).toLocaleString()
+        : '-';
+    }
+
+    function enterAuthenticatedWorkspace(user) {
+      updateProfileUI(user);
+      document.getElementById('authGate').style.display = 'none';
+      document.getElementById('appWorkspace').style.display = 'block';
+      document.getElementById('navLinks').style.display = 'flex';
+      document.getElementById('navUserBtn').style.display = 'inline-flex';
+      loadHealthAndWorkOrders();
+      loadDetectionHistory();
+    }
+
+    function handleSessionExpired() {
+      currentUser = null;
+      setAuthToken('');
+      document.getElementById('appWorkspace').style.display = 'none';
+      document.getElementById('navLinks').style.display = 'none';
+      document.getElementById('navUserBtn').style.display = 'none';
+      document.getElementById('authGate').style.display = 'flex';
+      closeModal('profileModal');
+      closeModal('detailModal');
+      closeModal('deleteConfirmModal');
+    }
+
+    async function refreshUserProfile() {
+      try {
+        const res = await apiFetch('/api/v1/auth/me');
+        if (res.ok) {
+          const data = await res.json();
+          if (data.user) updateProfileUI(data.user);
+        }
+      } catch (e) {}
+    }
+
+    document.getElementById('loginForm').addEventListener('submit', async e => {
+      e.preventDefault();
+      showAuthError('');
+      const email = document.getElementById('loginEmail').value.trim();
+      const password = document.getElementById('loginPassword').value;
+      if (!email || !email.includes('@')) {
+        showAuthError('Please enter a valid email address.');
+        return;
+      }
+      if (!password) {
+        showAuthError('Password is required.');
+        return;
+      }
+      const btn = document.getElementById('loginSubmitBtn');
+      btn.disabled = true;
+      btn.textContent = '[ AUTHENTICATING... ]';
+      try {
+        const res = await fetch('/api/v1/auth/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          credentials: 'same-origin',
+          body: JSON.stringify({ email, password }),
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          showAuthError(data.detail || 'Invalid email or password.');
+          return;
+        }
+        setAuthToken(data.token);
+        enterAuthenticatedWorkspace(data.user);
+      } catch (err) {
+        showAuthError('Network error while signing in. Please try again.');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '[ AUTHENTICATE_SESSION ]';
+      }
+    });
+
+    document.getElementById('registerForm').addEventListener('submit', async e => {
+      e.preventDefault();
+      showAuthError('');
+      const name = document.getElementById('regName').value.trim();
+      const email = document.getElementById('regEmail').value.trim();
+      const password = document.getElementById('regPassword').value;
+      const confirmPw = document.getElementById('regConfirmPassword').value;
+
+      if (name.length < 2) {
+        showAuthError('Name must be at least 2 characters long.');
+        return;
+      }
+      if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+        showAuthError('Please enter a valid email address.');
+        return;
+      }
+      if (password.length < 8) {
+        showAuthError('Password must be at least 8 characters long.');
+        return;
+      }
+      if (password !== confirmPw) {
+        showAuthError('Passwords do not match.');
+        return;
+      }
+
+      const btn = document.getElementById('registerSubmitBtn');
+      btn.disabled = true;
+      btn.textContent = '[ CREATING_ACCOUNT... ]';
+      try {
+        const res = await fetch('/api/v1/auth/register', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          credentials: 'same-origin',
+          body: JSON.stringify({ name, email, password }),
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          showAuthError(data.detail || 'Registration failed.');
+          return;
+        }
+        setAuthToken(data.token);
+        enterAuthenticatedWorkspace(data.user);
+      } catch (err) {
+        showAuthError('Network error while creating account. Please try again.');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '[ CREATE_ACCOUNT ]';
+      }
+    });
+
+    document.getElementById('navUserBtn').addEventListener('click', () => {
+      refreshUserProfile();
+      openModal('profileModal');
+    });
+
+    document.getElementById('logoutBtn').addEventListener('click', async () => {
+      try {
+        await apiFetch('/api/v1/auth/logout', { method: 'POST' });
+      } catch (e) {}
+      handleSessionExpired();
+    });
+
+    async function loadProtectedImageIntoElement(imgEl, url) {
+      try {
+        const res = await apiFetch(url);
+        if (!res.ok) return;
+        const blob = await res.blob();
+        imgEl.src = URL.createObjectURL(blob);
+      } catch (e) {}
+    }
+
+    function setHistoryStatus(msg, isError = false) {
+      const box = document.getElementById('historyStatusBox');
+      if (!msg) {
+        box.style.display = 'none';
+        box.textContent = '';
+        return;
+      }
+      box.style.display = 'block';
+      box.style.borderColor = isError ? 'var(--crimson)' : 'var(--cyan)';
+      box.style.color = isError ? '#ff8a93' : 'var(--cyan)';
+      box.style.background = isError ? 'rgba(255,47,63,0.1)' : 'rgba(0,245,255,0.08)';
+      box.textContent = msg;
+    }
+
+    async function loadDetectionHistory() {
+      setHistoryStatus('> LOADING_USER_DETECTION_HISTORY...');
+      const search = document.getElementById('historySearchInput').value.trim();
+      const dateFrom = document.getElementById('historyDateFrom').value;
+      const dateTo = document.getElementById('historyDateTo').value;
+      const params = new URLSearchParams();
+      if (search) params.set('search', search);
+      if (dateFrom) params.set('date_from', dateFrom);
+      if (dateTo) params.set('date_to', dateTo);
+
+      try {
+        const res = await apiFetch(`/api/v1/history?${params.toString()}`);
+        if (!res.ok) {
+          const err = await res.json().catch(() => ({}));
+          setHistoryStatus(`> ERROR: ${err.detail || 'Failed to load detection history.'}`, true);
+          return;
+        }
+        const data = await res.json();
+        setHistoryStatus('');
+        cachedHistory = data.detections || [];
+        document.getElementById('histTotalDetections').textContent = String(data.stats?.total_detections ?? 0);
+        document.getElementById('histTotalPotholes').textContent = String(data.stats?.total_potholes_detected ?? 0);
+        document.getElementById('histShowingCount').textContent = String(cachedHistory.length);
+        renderHistoryGrid(cachedHistory);
+      } catch (err) {
+        setHistoryStatus('> NETWORK_ERROR: Unable to fetch detection history.', true);
+      }
+    }
+
+    function renderHistoryGrid(items) {
+      const container = document.getElementById('historyContainer');
+      if (!items.length) {
+        container.innerHTML = `
+          <div class="empty-state">
+            <div style="color:var(--green); font-weight:700; font-size:1rem; margin-bottom:8px;">&gt; NO_DETECTION_HISTORY_FOUND</div>
+            <p style="font-size:0.86rem; max-width:520px; margin:0 auto;">
+              Run an inspection above by uploading a road image or clicking <b>[ RUN_SAMPLE_DEMO ]</b>. Detected potholes are automatically archived here for your account.
+            </p>
+          </div>
+        `;
+        return;
+      }
+
+      container.innerHTML = `<div class="history-grid">${items.map(item => {
+        const sevColor = item.overall_severity === 'High' ? '#ff2f3f' : item.overall_severity === 'Medium' ? '#ffbd2e' : '#00ff00';
+        const gpsText = (item.latitude !== null && item.longitude !== null)
+          ? `${Number(item.latitude).toFixed(5)}, ${Number(item.longitude).toFixed(5)}`
+          : 'Not available';
+        const thumbHtml = item.has_image
+          ? `<img class="history-thumb" data-hist-img="${item.id}" alt="Detection #${item.id}" />`
+          : `<div class="history-thumb-placeholder">NO_IMAGE_PREVIEW</div>`;
+
+        return `
+          <div class="history-card">
+            ${thumbHtml}
+            <div class="history-body">
+              <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+                <span style="color:var(--green); font-weight:700;">#${item.id} // ${item.pothole_count} Pothole(s)</span>
+                <span class="badge-sev" style="color:${sevColor};">${escapeHtml(item.overall_severity)}</span>
+              </div>
+              <div class="history-meta">
+                <div><b>Location:</b> ${escapeHtml(item.location_text || item.road_name)}</div>
+                <div><b>Date/Time:</b> ${escapeHtml(item.created_at)}</div>
+                <div><b>GPS:</b> ${escapeHtml(gpsText)}</div>
+                <div><b>Max Confidence:</b> ${(Number(item.max_confidence || 0) * 100).toFixed(1)}%</div>
+              </div>
+              <div class="history-actions">
+                <button type="button" class="hacker-cta-btn primary" style="flex:1; padding:7px 10px; font-size:0.76rem;" data-view-det="${item.id}">[ DETAILS ]</button>
+                <button type="button" class="btn-danger" data-del-det="${item.id}">[ DELETE ]</button>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('')}</div>`;
+
+      container.querySelectorAll('[data-hist-img]').forEach(img => {
+        loadProtectedImageIntoElement(img, `/api/v1/history/${img.dataset.histImg}/image`);
+      });
+      container.querySelectorAll('[data-view-det]').forEach(btn => {
+        btn.addEventListener('click', () => openDetectionDetail(Number(btn.dataset.viewDet)));
+      });
+      container.querySelectorAll('[data-del-det]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          pendingDeleteId = Number(btn.dataset.delDet);
+          document.getElementById('deleteConfirmText').textContent =
+            `Are you sure you want to permanently delete Detection #${pendingDeleteId}? This action cannot be undone.`;
+          openModal('deleteConfirmModal');
+        });
+      });
+    }
+
+    async function openDetectionDetail(detectionId) {
+      const body = document.getElementById('detailModalBody');
+      body.innerHTML = '<div style="color:var(--cyan);">> LOADING_RECORD_DETAILS...</div>';
+      openModal('detailModal');
+      try {
+        const res = await apiFetch(`/api/v1/history/${detectionId}`);
+        if (!res.ok) {
+          body.innerHTML = '<div style="color:#ff8a93;">> ERROR: Could not load detection details.</div>';
+          return;
+        }
+        const { detection: d } = await res.json();
+        const gpsText = (d.latitude !== null && d.longitude !== null)
+          ? `${Number(d.latitude).toFixed(5)}, ${Number(d.longitude).toFixed(5)}`
+          : 'Not available';
+        const detRows = (d.detections || []).map(box => `
+          <tr>
+            <td>#${box.id}</td>
+            <td>(${(box.bbox || []).map(v => Math.round(v)).join(', ')})</td>
+            <td>${(Number(box.confidence) * 100).toFixed(1)}%</td>
+            <td>${(Number(box.area_ratio) * 100).toFixed(2)}%</td>
+            <td>${escapeHtml(box.severity)}</td>
+          </tr>
+        `).join('');
+
+        body.innerHTML = `
+          ${d.has_image ? '<img id="detailModalImg" style="width:100%; max-height:320px; object-fit:contain; border:1px solid rgba(0,255,0,0.25); border-radius:6px; margin-bottom:14px; background:#030803;" alt="Detection preview" />' : ''}
+          <div class="profile-grid">
+            <div class="profile-item"><div class="lbl">Detection ID</div><div class="val">#${d.id}</div></div>
+            <div class="profile-item"><div class="lbl">Date &amp; Time</div><div class="val">${escapeHtml(d.created_at)}</div></div>
+            <div class="profile-item"><div class="lbl">Location</div><div class="val">${escapeHtml(d.location_text)}</div></div>
+            <div class="profile-item"><div class="lbl">GPS Coordinates</div><div class="val">${escapeHtml(gpsText)}</div></div>
+            <div class="profile-item"><div class="lbl">Potholes / Severity</div><div class="val">${d.pothole_count} (${escapeHtml(d.overall_severity)})</div></div>
+            <div class="profile-item"><div class="lbl">Max Confidence</div><div class="val">${(Number(d.max_confidence || 0) * 100).toFixed(1)}%</div></div>
+          </div>
+          <div style="overflow-x:auto;">
+            <table>
+              <thead><tr><th>ID</th><th>BBox</th><th>Confidence</th><th>Area</th><th>Severity</th></tr></thead>
+              <tbody>${detRows || '<tr><td colspan="5">No bounding boxes stored.</td></tr>'}</tbody>
+            </table>
+          </div>
+        `;
+        if (d.has_image) {
+          loadProtectedImageIntoElement(document.getElementById('detailModalImg'), `/api/v1/history/${d.id}/image`);
+        }
+      } catch (err) {
+        body.innerHTML = '<div style="color:#ff8a93;">> NETWORK_ERROR: Could not fetch detection details.</div>';
+      }
+    }
+
+    document.getElementById('confirmDeleteBtn').addEventListener('click', async () => {
+      if (!pendingDeleteId) return;
+      const btn = document.getElementById('confirmDeleteBtn');
+      btn.disabled = true;
+      try {
+        const res = await apiFetch(`/api/v1/history/${pendingDeleteId}`, { method: 'DELETE' });
+        closeModal('deleteConfirmModal');
+        if (res.ok) {
+          await loadDetectionHistory();
+          await refreshUserProfile();
+        } else {
+          setHistoryStatus('> ERROR: Could not delete detection record.', true);
+        }
+      } catch (err) {
+        closeModal('deleteConfirmModal');
+        setHistoryStatus('> NETWORK_ERROR: Failed to delete record.', true);
+      } finally {
+        btn.disabled = false;
+        pendingDeleteId = null;
+      }
+    });
+
+    document.getElementById('refreshHistoryBtn').addEventListener('click', loadDetectionHistory);
+    document.getElementById('historyFilterBtn').addEventListener('click', loadDetectionHistory);
+    document.getElementById('historySearchInput').addEventListener('keydown', e => {
+      if (e.key === 'Enter') loadDetectionHistory();
+    });
+    document.getElementById('historyClearFilterBtn').addEventListener('click', () => {
+      document.getElementById('historySearchInput').value = '';
+      document.getElementById('historyDateFrom').value = '';
+      document.getElementById('historyDateTo').value = '';
+      loadDetectionHistory();
+    });
+
+    // Bootstrap persistent session on page load
+    (async function bootstrapAuth() {
+      try {
+        const res = await apiFetch('/api/v1/auth/me');
+        if (res.ok) {
+          const data = await res.json();
+          if (data.user) {
+            enterAuthenticatedWorkspace(data.user);
+            return;
+          }
+        }
+      } catch (e) {}
+      handleSessionExpired();
+    })();
   </script>
 </body>
 </html>

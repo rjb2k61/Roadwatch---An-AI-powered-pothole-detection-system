@@ -22,20 +22,42 @@ from typing import Any, Dict, List, Optional
 
 import cv2
 import numpy as np
-from fastapi import FastAPI, File, Form, HTTPException, UploadFile
+from fastapi import Cookie, Depends, FastAPI, File, Form, Header, HTTPException, Response, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from PIL import Image
 from pydantic import BaseModel
 
+from src.auth import (
+    SESSION_COOKIE_NAME,
+    SESSION_TTL_DAYS,
+    extract_token_from_request,
+    get_current_user,
+    get_optional_user,
+    hash_password,
+    issue_user_session,
+    normalize_email,
+    revoke_user_session,
+    validate_registration_input,
+    verify_password,
+)
 from src.database import (
+    create_user,
     delete_all_inspections,
+    delete_user_detection,
     get_gov_ticket,
+    get_user_by_email,
+    get_user_detection,
+    get_user_detection_image_path,
+    get_user_detection_stats,
+    get_user_profile,
     init_db,
     list_gov_tickets,
     list_inspections,
+    list_user_detections,
     save_inspection,
+    save_user_detection,
     seed_demo_inspections_if_empty,
     update_gov_ticket_status,
 )
@@ -123,17 +145,23 @@ class AnalyzeResponse(BaseModel):
     latitude: Optional[float] = None
     longitude: Optional[float] = None
     saved_inspection_id: Optional[int] = None
+    saved_history_id: Optional[int] = None
     annotated_image_b64: Optional[str] = None
     gradcam_image_b64: Optional[str] = None
     original_image_b64: Optional[str] = None
     detections: List[DetectionItemResponse]
 
 
-def _encode_rgb_b64(rgb: np.ndarray) -> str:
-    """Encode an RGB uint8 numpy image as a data-URI JPEG string."""
+def _encode_rgb_jpeg_bytes(rgb: np.ndarray) -> bytes:
+    """Encode an RGB uint8 numpy image as JPEG bytes."""
     buf = io.BytesIO()
     Image.fromarray(rgb).save(buf, format="JPEG", quality=88)
-    b64 = base64.b64encode(buf.getvalue()).decode("ascii")
+    return buf.getvalue()
+
+
+def _encode_rgb_b64(rgb: np.ndarray) -> str:
+    """Encode an RGB uint8 numpy image as a data-URI JPEG string."""
+    b64 = base64.b64encode(_encode_rgb_jpeg_bytes(rgb)).decode("ascii")
     return f"data:image/jpeg;base64,{b64}"
 
 
@@ -199,6 +227,7 @@ def _run_analysis_pipeline(
     include_images: bool,
     lat: Optional[float],
     lon: Optional[float],
+    current_user: Optional[Dict[str, Any]] = None,
 ) -> AnalyzeResponse:
     """Shared execution path for uploaded road images and synthetic demo runs."""
     faces_blurred, plates_blurred = 0, 0
@@ -231,6 +260,20 @@ def _run_analysis_pipeline(
             longitude=lon,
         )
 
+    saved_history_id: Optional[int] = None
+    if current_user is not None and summary.pothole_count > 0:
+        history_rec = save_user_detection(
+            user_id=current_user["id"],
+            summary=summary,
+            source_name=source_name,
+            road_name=road_name,
+            ward_name=ward_name,
+            latitude=lat,
+            longitude=lon,
+            image_bytes=_encode_rgb_jpeg_bytes(res.annotated_rgb),
+        )
+        saved_history_id = history_rec["id"]
+
     return AnalyzeResponse(
         source_name=source_name,
         road_name=road_name,
@@ -254,6 +297,7 @@ def _run_analysis_pipeline(
         latitude=lat,
         longitude=lon,
         saved_inspection_id=saved_id,
+        saved_history_id=saved_history_id,
         original_image_b64=_encode_rgb_b64(rgb_img) if include_images else None,
         annotated_image_b64=_encode_rgb_b64(res.annotated_rgb) if include_images else None,
         gradcam_image_b64=_encode_rgb_b64(res.gradcam_overlay_rgb) if include_images else None,
@@ -307,6 +351,7 @@ async def analyze_road_image(
     ward_name: str = Form("General Ward"),
     manual_lat: Optional[float] = Form(None),
     manual_lon: Optional[float] = Form(None),
+    current_user: Optional[Dict[str, Any]] = Depends(get_optional_user),
 ) -> AnalyzeResponse:
     """
     Upload a road image, run pothole detection & severity analysis, and optionally
@@ -337,6 +382,7 @@ async def analyze_road_image(
         include_images=include_images,
         lat=lat,
         lon=lon,
+        current_user=current_user,
     )
 
 
@@ -347,6 +393,7 @@ async def run_sample_demo(
     save_to_db: bool = Form(False),
     road_name: str = Form("MG Road Eastbound (Demo)"),
     ward_name: str = Form("Ward 111 - Shantala Nagar"),
+    current_user: Optional[Dict[str, Any]] = Depends(get_optional_user),
 ) -> AnalyzeResponse:
     """Run a 1-click synthetic road inspection demo with base64 visual outputs."""
     rgb_img = _build_synthetic_road()
@@ -363,6 +410,7 @@ async def run_sample_demo(
         include_images=True,
         lat=12.9716,
         lon=77.5946,
+        current_user=current_user,
     )
 
 
@@ -617,6 +665,7 @@ async def auto_analyze_and_submit_to_gov(
     reporter_contact: str = Form(""),
     manual_lat: Optional[float] = Form(None),
     manual_lon: Optional[float] = Form(None),
+    current_user: Optional[Dict[str, Any]] = Depends(get_optional_user),
 ) -> Dict[str, Any]:
     """
     One-shot pipeline: inspect uploaded road photo (or synthetic demo), generate
@@ -653,6 +702,7 @@ async def auto_analyze_and_submit_to_gov(
         include_images=True,
         lat=lat,
         lon=lon,
+        current_user=current_user,
     )
 
     submit_payload = SubmitResultRequest(
@@ -678,3 +728,167 @@ async def auto_analyze_and_submit_to_gov(
         "analysis": analysis.model_dump(),
         "gov_ticket": gov_res["gov_ticket"],
     }
+
+
+# ===========================================================================
+# USER AUTHENTICATION, PROFILE & USER-SPECIFIC DETECTION HISTORY ENDPOINTS
+# ===========================================================================
+
+
+class RegisterRequest(BaseModel):
+    name: str
+    email: str
+    password: str
+
+
+class LoginRequest(BaseModel):
+    email: str
+    password: str
+
+
+def _set_session_cookie(response: Response, token: str) -> None:
+    response.set_cookie(
+        key=SESSION_COOKIE_NAME,
+        value=token,
+        httponly=True,
+        samesite="lax",
+        max_age=SESSION_TTL_DAYS * 86400,
+        path="/",
+    )
+
+
+@app.post("/api/v1/auth/register", status_code=201)
+async def register_user(payload: RegisterRequest, response: Response) -> Dict[str, Any]:
+    """Register a new user account with salted PBKDF2 password hashing and persistent session."""
+    is_valid, err_msg = validate_registration_input(
+        payload.name, payload.email, payload.password
+    )
+    if not is_valid:
+        raise HTTPException(status_code=400, detail=err_msg)
+
+    clean_email = normalize_email(payload.email)
+    if get_user_by_email(clean_email):
+        raise HTTPException(
+            status_code=409,
+            detail="An account with this email address already exists.",
+        )
+
+    pw_hash = hash_password(payload.password)
+    user = create_user(
+        name=payload.name.strip(),
+        email=clean_email,
+        password_hash=pw_hash,
+    )
+    token = issue_user_session(user["id"])
+    _set_session_cookie(response, token)
+    profile = get_user_profile(user["id"]) or user
+    return {"user": profile, "token": token}
+
+
+@app.post("/api/v1/auth/login")
+async def login_user(payload: LoginRequest, response: Response) -> Dict[str, Any]:
+    """Authenticate an existing user and issue a persistent session token."""
+    clean_email = normalize_email(payload.email)
+    if not clean_email or not payload.password:
+        raise HTTPException(
+            status_code=400,
+            detail="Email and password are required.",
+        )
+
+    user_row = get_user_by_email(clean_email)
+    if not user_row or not verify_password(payload.password, user_row["password_hash"]):
+        raise HTTPException(
+            status_code=401,
+            detail="Invalid email or password.",
+        )
+
+    token = issue_user_session(user_row["id"])
+    _set_session_cookie(response, token)
+    profile = get_user_profile(user_row["id"])
+    return {"user": profile, "token": token}
+
+
+@app.post("/api/v1/auth/logout")
+async def logout_user(
+    response: Response,
+    authorization: Optional[str] = Header(default=None),
+    roadwatch_session: Optional[str] = Cookie(default=None),
+) -> Dict[str, str]:
+    """Revoke the current session token and clear the session cookie."""
+    token = extract_token_from_request(authorization, roadwatch_session)
+    revoke_user_session(token)
+    response.delete_cookie(key=SESSION_COOKIE_NAME, path="/")
+    return {"status": "logged_out"}
+
+
+@app.get("/api/v1/auth/me")
+async def get_authenticated_profile(
+    current_user: Dict[str, Any] = Depends(get_current_user),
+) -> Dict[str, Any]:
+    """Return the authenticated user's profile and detection totals."""
+    profile = get_user_profile(current_user["id"])
+    if not profile:
+        raise HTTPException(status_code=404, detail="User profile not found.")
+    return {"user": profile}
+
+
+@app.get("/api/v1/history")
+async def get_my_detection_history(
+    search: Optional[str] = None,
+    date_from: Optional[str] = None,
+    date_to: Optional[str] = None,
+    limit: int = 100,
+    offset: int = 0,
+    current_user: Dict[str, Any] = Depends(get_current_user),
+) -> Dict[str, Any]:
+    """Return detection history strictly scoped to the authenticated user."""
+    records = list_user_detections(
+        user_id=current_user["id"],
+        search=search,
+        date_from=date_from,
+        date_to=date_to,
+        limit=max(1, min(limit, 500)),
+        offset=max(0, offset),
+    )
+    stats = get_user_detection_stats(current_user["id"])
+    return {
+        "count": len(records),
+        "stats": stats,
+        "detections": records,
+    }
+
+
+@app.get("/api/v1/history/{detection_id}")
+async def get_my_detection_detail(
+    detection_id: int,
+    current_user: Dict[str, Any] = Depends(get_current_user),
+) -> Dict[str, Any]:
+    """Return a single detection record ONLY if owned by the authenticated user."""
+    record = get_user_detection(detection_id, current_user["id"])
+    if not record:
+        raise HTTPException(status_code=404, detail="Detection record not found.")
+    return {"detection": record}
+
+
+@app.get("/api/v1/history/{detection_id}/image")
+async def get_my_detection_image(
+    detection_id: int,
+    current_user: Dict[str, Any] = Depends(get_current_user),
+):
+    """Serve the stored pothole image ONLY if owned by the authenticated user."""
+    img_path = get_user_detection_image_path(detection_id, current_user["id"])
+    if not img_path:
+        raise HTTPException(status_code=404, detail="Detection image not found.")
+    return FileResponse(path=str(img_path), media_type="image/jpeg")
+
+
+@app.delete("/api/v1/history/{detection_id}")
+async def delete_my_detection_record(
+    detection_id: int,
+    current_user: Dict[str, Any] = Depends(get_current_user),
+) -> Dict[str, Any]:
+    """Delete a detection record ONLY if owned by the authenticated user."""
+    deleted = delete_user_detection(detection_id, current_user["id"])
+    if not deleted:
+        raise HTTPException(status_code=404, detail="Detection record not found.")
+    return {"status": "deleted", "id": detection_id}

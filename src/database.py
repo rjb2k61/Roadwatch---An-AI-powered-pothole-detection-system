@@ -8,7 +8,7 @@ view an aggregated Folium heatmap/pin map, and export historical data.
 
 import json
 import sqlite3
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
@@ -19,6 +19,7 @@ from src.urgency import estimate_repair_area_and_cost, get_urgency_tier
 
 
 DEFAULT_DB_PATH = Path(__file__).resolve().parent.parent / "data" / "roadwatch_history.db"
+HISTORY_IMAGES_DIR = Path(__file__).resolve().parent.parent / "data" / "history_images"
 
 
 def init_db(db_path: Path = DEFAULT_DB_PATH) -> None:
@@ -80,6 +81,58 @@ def init_db(db_path: Path = DEFAULT_DB_PATH) -> None:
                 open311_payload_json TEXT NOT NULL
             )
             """
+        )
+        conn.execute("PRAGMA foreign_keys = ON")
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS users (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                name TEXT NOT NULL,
+                email TEXT UNIQUE NOT NULL,
+                password_hash TEXT NOT NULL,
+                created_at TEXT NOT NULL
+            )
+            """
+        )
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS user_sessions (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                user_id INTEGER NOT NULL,
+                token_hash TEXT UNIQUE NOT NULL,
+                created_at TEXT NOT NULL,
+                expires_at TEXT NOT NULL,
+                FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+            )
+            """
+        )
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS detection_history (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                user_id INTEGER NOT NULL,
+                created_at TEXT NOT NULL,
+                source_name TEXT NOT NULL,
+                road_name TEXT DEFAULT 'Unspecified Road',
+                ward_name TEXT DEFAULT 'General Ward',
+                location_text TEXT DEFAULT '',
+                latitude REAL,
+                longitude REAL,
+                pothole_count INTEGER NOT NULL,
+                max_confidence REAL DEFAULT 0.0,
+                avg_confidence REAL DEFAULT 0.0,
+                overall_severity TEXT NOT NULL,
+                priority_score REAL NOT NULL,
+                urgency_tier TEXT NOT NULL,
+                estimated_cost_inr REAL NOT NULL,
+                image_filename TEXT DEFAULT '',
+                detections_json TEXT NOT NULL,
+                FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+            )
+            """
+        )
+        conn.execute(
+            "CREATE INDEX IF NOT EXISTS idx_detection_history_user_date ON detection_history(user_id, created_at DESC)"
         )
         conn.commit()
 
@@ -180,6 +233,58 @@ def save_inspection(
             )
             """
         )
+        conn.execute("PRAGMA foreign_keys = ON")
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS users (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                name TEXT NOT NULL,
+                email TEXT UNIQUE NOT NULL,
+                password_hash TEXT NOT NULL,
+                created_at TEXT NOT NULL
+            )
+            """
+        )
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS user_sessions (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                user_id INTEGER NOT NULL,
+                token_hash TEXT UNIQUE NOT NULL,
+                created_at TEXT NOT NULL,
+                expires_at TEXT NOT NULL,
+                FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+            )
+            """
+        )
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS detection_history (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                user_id INTEGER NOT NULL,
+                created_at TEXT NOT NULL,
+                source_name TEXT NOT NULL,
+                road_name TEXT DEFAULT 'Unspecified Road',
+                ward_name TEXT DEFAULT 'General Ward',
+                location_text TEXT DEFAULT '',
+                latitude REAL,
+                longitude REAL,
+                pothole_count INTEGER NOT NULL,
+                max_confidence REAL DEFAULT 0.0,
+                avg_confidence REAL DEFAULT 0.0,
+                overall_severity TEXT NOT NULL,
+                priority_score REAL NOT NULL,
+                urgency_tier TEXT NOT NULL,
+                estimated_cost_inr REAL NOT NULL,
+                image_filename TEXT DEFAULT '',
+                detections_json TEXT NOT NULL,
+                FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+            )
+            """
+        )
+        conn.execute(
+            "CREATE INDEX IF NOT EXISTS idx_detection_history_user_date ON detection_history(user_id, created_at DESC)"
+        )
         conn.commit()
         return int(cur.lastrowid)
 
@@ -251,6 +356,58 @@ def delete_all_inspections(db_path: Path = DEFAULT_DB_PATH) -> None:
                 open311_payload_json TEXT NOT NULL
             )
             """
+        )
+        conn.execute("PRAGMA foreign_keys = ON")
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS users (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                name TEXT NOT NULL,
+                email TEXT UNIQUE NOT NULL,
+                password_hash TEXT NOT NULL,
+                created_at TEXT NOT NULL
+            )
+            """
+        )
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS user_sessions (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                user_id INTEGER NOT NULL,
+                token_hash TEXT UNIQUE NOT NULL,
+                created_at TEXT NOT NULL,
+                expires_at TEXT NOT NULL,
+                FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+            )
+            """
+        )
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS detection_history (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                user_id INTEGER NOT NULL,
+                created_at TEXT NOT NULL,
+                source_name TEXT NOT NULL,
+                road_name TEXT DEFAULT 'Unspecified Road',
+                ward_name TEXT DEFAULT 'General Ward',
+                location_text TEXT DEFAULT '',
+                latitude REAL,
+                longitude REAL,
+                pothole_count INTEGER NOT NULL,
+                max_confidence REAL DEFAULT 0.0,
+                avg_confidence REAL DEFAULT 0.0,
+                overall_severity TEXT NOT NULL,
+                priority_score REAL NOT NULL,
+                urgency_tier TEXT NOT NULL,
+                estimated_cost_inr REAL NOT NULL,
+                image_filename TEXT DEFAULT '',
+                detections_json TEXT NOT NULL,
+                FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+            )
+            """
+        )
+        conn.execute(
+            "CREATE INDEX IF NOT EXISTS idx_detection_history_user_date ON detection_history(user_id, created_at DESC)"
         )
         conn.commit()
 
@@ -476,3 +633,387 @@ def delete_all_gov_tickets(db_path: Path = DEFAULT_DB_PATH) -> None:
     with sqlite3.connect(str(db_path)) as conn:
         conn.execute("DELETE FROM gov_tickets")
         conn.commit()
+
+
+# ===========================================================================
+# USER AUTHENTICATION, SESSIONS & USER-SPECIFIC DETECTION HISTORY
+# ===========================================================================
+
+
+def _utc_now_iso() -> str:
+    return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def create_user(
+    name: str,
+    email: str,
+    password_hash: str,
+    db_path: Path = DEFAULT_DB_PATH,
+) -> Dict[str, Any]:
+    """Insert a new user record and return its public fields."""
+    init_db(db_path)
+    now_str = _utc_now_iso()
+    clean_name = name.strip()
+    clean_email = email.strip().lower()
+    with sqlite3.connect(str(db_path)) as conn:
+        conn.row_factory = sqlite3.Row
+        cur = conn.execute(
+            """
+            INSERT INTO users (name, email, password_hash, created_at)
+            VALUES (?, ?, ?, ?)
+            """,
+            (clean_name, clean_email, password_hash, now_str),
+        )
+        conn.commit()
+        row = conn.execute(
+            "SELECT id, name, email, created_at FROM users WHERE id = ?",
+            (cur.lastrowid,),
+        ).fetchone()
+        return dict(row)
+
+
+def get_user_by_email(
+    email: str, db_path: Path = DEFAULT_DB_PATH
+) -> Optional[Dict[str, Any]]:
+    """Fetch a user row (including password_hash for verification) by normalized email."""
+    init_db(db_path)
+    clean_email = email.strip().lower()
+    with sqlite3.connect(str(db_path)) as conn:
+        conn.row_factory = sqlite3.Row
+        row = conn.execute(
+            "SELECT id, name, email, password_hash, created_at FROM users WHERE email = ?",
+            (clean_email,),
+        ).fetchone()
+        return dict(row) if row else None
+
+
+def get_user_by_id(
+    user_id: int, db_path: Path = DEFAULT_DB_PATH
+) -> Optional[Dict[str, Any]]:
+    """Fetch public user fields by user ID."""
+    init_db(db_path)
+    with sqlite3.connect(str(db_path)) as conn:
+        conn.row_factory = sqlite3.Row
+        row = conn.execute(
+            "SELECT id, name, email, created_at FROM users WHERE id = ?",
+            (user_id,),
+        ).fetchone()
+        return dict(row) if row else None
+
+
+def create_session(
+    user_id: int,
+    token_hash: str,
+    ttl_days: int = 7,
+    db_path: Path = DEFAULT_DB_PATH,
+) -> None:
+    """Persist a hashed session token with an expiration timestamp."""
+    init_db(db_path)
+    now = datetime.now(timezone.utc)
+    expires = now + timedelta(days=ttl_days)
+    with sqlite3.connect(str(db_path)) as conn:
+        conn.execute("PRAGMA foreign_keys = ON")
+        conn.execute(
+            """
+            INSERT INTO user_sessions (user_id, token_hash, created_at, expires_at)
+            VALUES (?, ?, ?, ?)
+            """,
+            (
+                user_id,
+                token_hash,
+                now.strftime("%Y-%m-%dT%H:%M:%SZ"),
+                expires.strftime("%Y-%m-%dT%H:%M:%SZ"),
+            ),
+        )
+        conn.commit()
+
+
+def get_user_by_session_hash(
+    token_hash: str, db_path: Path = DEFAULT_DB_PATH
+) -> Optional[Dict[str, Any]]:
+    """Resolve an active, non-expired session token hash to its user."""
+    init_db(db_path)
+    now_iso = _utc_now_iso()
+    with sqlite3.connect(str(db_path)) as conn:
+        conn.row_factory = sqlite3.Row
+        row = conn.execute(
+            """
+            SELECT u.id, u.name, u.email, u.created_at, s.expires_at
+            FROM user_sessions s
+            JOIN users u ON u.id = s.user_id
+            WHERE s.token_hash = ?
+            """,
+            (token_hash,),
+        ).fetchone()
+        if not row:
+            return None
+        if row["expires_at"] <= now_iso:
+            conn.execute("DELETE FROM user_sessions WHERE token_hash = ?", (token_hash,))
+            conn.commit()
+            return None
+        return {
+            "id": row["id"],
+            "name": row["name"],
+            "email": row["email"],
+            "created_at": row["created_at"],
+        }
+
+
+def delete_session_by_token_hash(
+    token_hash: str, db_path: Path = DEFAULT_DB_PATH
+) -> None:
+    """Revoke a session token by deleting its hash."""
+    init_db(db_path)
+    with sqlite3.connect(str(db_path)) as conn:
+        conn.execute("DELETE FROM user_sessions WHERE token_hash = ?", (token_hash,))
+        conn.commit()
+
+
+def get_user_detection_stats(
+    user_id: int, db_path: Path = DEFAULT_DB_PATH
+) -> Dict[str, int]:
+    """Return total detection records and total potholes detected for a user."""
+    init_db(db_path)
+    with sqlite3.connect(str(db_path)) as conn:
+        row = conn.execute(
+            """
+            SELECT COUNT(*) AS total_detections,
+                   COALESCE(SUM(pothole_count), 0) AS total_potholes
+            FROM detection_history
+            WHERE user_id = ?
+            """,
+            (user_id,),
+        ).fetchone()
+        return {
+            "total_detections": int(row[0]),
+            "total_potholes_detected": int(row[1]),
+        }
+
+
+def get_user_profile(
+    user_id: int, db_path: Path = DEFAULT_DB_PATH
+) -> Optional[Dict[str, Any]]:
+    """Return user metadata combined with their detection statistics."""
+    user = get_user_by_id(user_id, db_path=db_path)
+    if not user:
+        return None
+    stats = get_user_detection_stats(user_id, db_path=db_path)
+    return {**user, **stats}
+
+
+def save_user_detection(
+    user_id: int,
+    summary: SeveritySummary,
+    source_name: str,
+    road_name: str = "Unspecified Road",
+    ward_name: str = "General Ward",
+    latitude: Optional[float] = None,
+    longitude: Optional[float] = None,
+    image_bytes: Optional[bytes] = None,
+    db_path: Path = DEFAULT_DB_PATH,
+    images_dir: Path = HISTORY_IMAGES_DIR,
+) -> Dict[str, Any]:
+    """
+    Persist a pothole detection record strictly owned by `user_id`.
+    Optionally saves an annotated JPEG preview under `images_dir/<user_id>/<id>.jpg`.
+    """
+    init_db(db_path)
+    tier_label, _, _ = get_urgency_tier(summary.overall_severity, summary.priority_score)
+    _, est_cost = estimate_repair_area_and_cost(summary.total_area_ratio)
+
+    det_list = [
+        {
+            "id": d.id,
+            "bbox": list(d.bbox),
+            "confidence": round(float(d.confidence), 4),
+            "area_px": d.area_px,
+            "area_ratio": d.area_ratio,
+            "severity": d.severity,
+        }
+        for d in summary.detections
+    ]
+    confs = [float(d.confidence) for d in summary.detections]
+    max_conf = max(confs) if confs else 0.0
+    avg_conf = sum(confs) / len(confs) if confs else 0.0
+
+    clean_road = (road_name or "").strip() or "Unspecified Road"
+    clean_ward = (ward_name or "").strip() or "General Ward"
+    location_parts = [p for p in (clean_road, clean_ward) if p]
+    location_text = " — ".join(location_parts)
+    now_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+
+    with sqlite3.connect(str(db_path)) as conn:
+        conn.row_factory = sqlite3.Row
+        conn.execute("PRAGMA foreign_keys = ON")
+        cur = conn.execute(
+            """
+            INSERT INTO detection_history (
+                user_id, created_at, source_name, road_name, ward_name,
+                location_text, latitude, longitude, pothole_count,
+                max_confidence, avg_confidence, overall_severity,
+                priority_score, urgency_tier, estimated_cost_inr,
+                image_filename, detections_json
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                user_id,
+                now_str,
+                source_name,
+                clean_road,
+                clean_ward,
+                location_text,
+                latitude,
+                longitude,
+                summary.pothole_count,
+                round(max_conf, 4),
+                round(avg_conf, 4),
+                summary.overall_severity,
+                summary.priority_score,
+                tier_label,
+                est_cost,
+                "",
+                json.dumps(det_list),
+            ),
+        )
+        detection_id = int(cur.lastrowid)
+
+        image_filename = ""
+        if image_bytes:
+            user_dir = images_dir / str(user_id)
+            user_dir.mkdir(parents=True, exist_ok=True)
+            image_filename = f"det_{detection_id}.jpg"
+            (user_dir / image_filename).write_bytes(image_bytes)
+            conn.execute(
+                "UPDATE detection_history SET image_filename = ? WHERE id = ? AND user_id = ?",
+                (image_filename, detection_id, user_id),
+            )
+
+        conn.commit()
+        row = conn.execute(
+            "SELECT * FROM detection_history WHERE id = ? AND user_id = ?",
+            (detection_id, user_id),
+        ).fetchone()
+        return _format_history_row(dict(row))
+
+
+def _format_history_row(row: Dict[str, Any]) -> Dict[str, Any]:
+    detections_raw = row.pop("detections_json", "[]")
+    try:
+        row["detections"] = json.loads(detections_raw)
+    except Exception:
+        row["detections"] = []
+    row["has_image"] = bool(row.get("image_filename"))
+    row["image_url"] = f"/api/v1/history/{row['id']}/image" if row["has_image"] else None
+    return row
+
+
+def list_user_detections(
+    user_id: int,
+    search: Optional[str] = None,
+    date_from: Optional[str] = None,
+    date_to: Optional[str] = None,
+    limit: int = 100,
+    offset: int = 0,
+    db_path: Path = DEFAULT_DB_PATH,
+) -> List[Dict[str, Any]]:
+    """Return detection history records strictly belonging to `user_id`."""
+    init_db(db_path)
+    clauses = ["user_id = ?"]
+    params: List[Any] = [user_id]
+
+    if search and search.strip():
+        like = f"%{search.strip()}%"
+        clauses.append(
+            "(road_name LIKE ? OR ward_name LIKE ? OR location_text LIKE ? OR source_name LIKE ? OR overall_severity LIKE ?)"
+        )
+        params.extend([like, like, like, like, like])
+    if date_from and date_from.strip():
+        clauses.append("substr(created_at, 1, 10) >= ?")
+        params.append(date_from.strip()[:10])
+    if date_to and date_to.strip():
+        clauses.append("substr(created_at, 1, 10) <= ?")
+        params.append(date_to.strip()[:10])
+
+    where_sql = " AND ".join(clauses)
+    params.extend([limit, offset])
+
+    with sqlite3.connect(str(db_path)) as conn:
+        conn.row_factory = sqlite3.Row
+        rows = conn.execute(
+            f"""
+            SELECT * FROM detection_history
+            WHERE {where_sql}
+            ORDER BY id DESC
+            LIMIT ? OFFSET ?
+            """,
+            tuple(params),
+        ).fetchall()
+        return [_format_history_row(dict(r)) for r in rows]
+
+
+def get_user_detection(
+    detection_id: int,
+    user_id: int,
+    db_path: Path = DEFAULT_DB_PATH,
+) -> Optional[Dict[str, Any]]:
+    """Fetch a single detection record ONLY if owned by `user_id`."""
+    init_db(db_path)
+    with sqlite3.connect(str(db_path)) as conn:
+        conn.row_factory = sqlite3.Row
+        row = conn.execute(
+            "SELECT * FROM detection_history WHERE id = ? AND user_id = ?",
+            (detection_id, user_id),
+        ).fetchone()
+        return _format_history_row(dict(row)) if row else None
+
+
+def get_user_detection_image_path(
+    detection_id: int,
+    user_id: int,
+    db_path: Path = DEFAULT_DB_PATH,
+    images_dir: Path = HISTORY_IMAGES_DIR,
+) -> Optional[Path]:
+    """Return the filesystem path for a detection's preview image ONLY if owned by `user_id`."""
+    record = get_user_detection(detection_id, user_id, db_path=db_path)
+    if not record or not record.get("image_filename"):
+        return None
+    candidate = (images_dir / str(user_id) / record["image_filename"]).resolve()
+    base = (images_dir / str(user_id)).resolve()
+    if not str(candidate).startswith(str(base)) or not candidate.exists():
+        return None
+    return candidate
+
+
+def delete_user_detection(
+    detection_id: int,
+    user_id: int,
+    db_path: Path = DEFAULT_DB_PATH,
+    images_dir: Path = HISTORY_IMAGES_DIR,
+) -> bool:
+    """Delete a detection record and its image file ONLY if owned by `user_id`."""
+    init_db(db_path)
+    with sqlite3.connect(str(db_path)) as conn:
+        conn.row_factory = sqlite3.Row
+        row = conn.execute(
+            "SELECT image_filename FROM detection_history WHERE id = ? AND user_id = ?",
+            (detection_id, user_id),
+        ).fetchone()
+        if not row:
+            return False
+        image_filename = row["image_filename"]
+        cur = conn.execute(
+            "DELETE FROM detection_history WHERE id = ? AND user_id = ?",
+            (detection_id, user_id),
+        )
+        conn.commit()
+        if cur.rowcount == 0:
+            return False
+
+    if image_filename:
+        img_path = images_dir / str(user_id) / image_filename
+        if img_path.exists():
+            try:
+                img_path.unlink()
+            except OSError:
+                pass
+    return True

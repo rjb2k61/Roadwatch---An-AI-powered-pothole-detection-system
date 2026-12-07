@@ -4,6 +4,7 @@ Full-Stack Streamlit Web Application (`app.py`)
 Course: Community / Societal Project (1BCP308), VTU, Semester 3
 """
 
+import io
 from pathlib import Path
 from typing import Dict, Optional
 
@@ -11,15 +12,32 @@ import cv2
 import numpy as np
 import pandas as pd
 import streamlit as st
+from PIL import Image
 
+from src.auth import (
+    hash_password,
+    issue_user_session,
+    normalize_email,
+    resolve_user_from_token,
+    revoke_user_session,
+    validate_registration_input,
+    verify_password,
+)
 from src.database import (
+    create_user,
     delete_all_inspections,
+    delete_user_detection,
     get_gov_ticket,
+    get_user_by_email,
+    get_user_detection_image_path,
+    get_user_profile,
     init_db,
     inspections_to_dataframe,
     list_gov_tickets,
     list_inspections,
+    list_user_detections,
     save_inspection,
+    save_user_detection,
     seed_demo_inspections_if_empty,
     update_gov_ticket_status,
 )
@@ -183,6 +201,7 @@ def render_single_inspection(
     auto_save_db: bool,
     auto_submit_gov: bool = False,
     gps_coords: Optional[Dict[str, float]] = None,
+    user_id: Optional[int] = None,
 ):
     faces_blurred, plates_blurred = 0, 0
     if privacy_blur:
@@ -202,9 +221,9 @@ def render_single_inspection(
     est_sqm, est_cost = estimate_repair_area_and_cost(summary.total_area_ratio)
 
     saved_inspection_id: Optional[int] = None
+    lat = gps_coords.get("latitude") if gps_coords else None
+    lon = gps_coords.get("longitude") if gps_coords else None
     if auto_save_db:
-        lat = gps_coords.get("latitude") if gps_coords else None
-        lon = gps_coords.get("longitude") if gps_coords else None
         saved_inspection_id = save_inspection(
             summary=summary,
             source_name=source_name,
@@ -214,6 +233,20 @@ def render_single_inspection(
             inference_time_ms=res.inference_time_ms,
             latitude=lat,
             longitude=lon,
+        )
+
+    if user_id is not None and summary.pothole_count > 0:
+        buf = io.BytesIO()
+        Image.fromarray(res.annotated_rgb).save(buf, format="JPEG", quality=88)
+        save_user_detection(
+            user_id=user_id,
+            summary=summary,
+            source_name=source_name,
+            road_name=road_name,
+            ward_name=ward_name,
+            latitude=lat,
+            longitude=lon,
+            image_bytes=buf.getvalue(),
         )
 
     # Top KPI row
@@ -392,9 +425,139 @@ def render_single_inspection(
             st.map(pd.DataFrame([{"lat": gps_coords["latitude"], "lon": gps_coords["longitude"]}]))
 
 
+def render_auth_gate() -> Optional[Dict]:
+    """Enforce authentication in Streamlit and persist session via query param + session_state."""
+    token = st.session_state.get("rw_session_token") or st.query_params.get("token")
+    if token:
+        user = resolve_user_from_token(token)
+        if user:
+            st.session_state["rw_session_token"] = token
+            return get_user_profile(user["id"]) or user
+        st.session_state.pop("rw_session_token", None)
+        if "token" in st.query_params:
+            del st.query_params["token"]
+
+    st.markdown("### 🔐 RoadWatch Authentication Required")
+    st.caption("Sign in or create an account to access the RoadWatch AI Pothole Detector and your private detection history.")
+
+    auth_tab_in, auth_tab_up = st.tabs(["Sign In", "Sign Up"])
+    with auth_tab_in:
+        with st.form("st_login_form"):
+            email = st.text_input("Email Address", placeholder="engineer@roadwatch.ai")
+            password = st.text_input("Password", type="password")
+            submitted = st.form_submit_button("Sign In", use_container_width=True)
+            if submitted:
+                user_row = get_user_by_email(normalize_email(email))
+                if not user_row or not verify_password(password, user_row["password_hash"]):
+                    st.error("Invalid email or password.")
+                else:
+                    new_token = issue_user_session(user_row["id"])
+                    st.session_state["rw_session_token"] = new_token
+                    st.query_params["token"] = new_token
+                    st.rerun()
+
+    with auth_tab_up:
+        with st.form("st_register_form"):
+            name = st.text_input("Full Name", placeholder="Alex Rivera")
+            reg_email = st.text_input("Email Address", placeholder="alex@roadwatch.ai")
+            reg_pw = st.text_input("Password (min 8 characters)", type="password")
+            reg_pw2 = st.text_input("Confirm Password", type="password")
+            reg_submitted = st.form_submit_button("Create Account", use_container_width=True)
+            if reg_submitted:
+                ok, err = validate_registration_input(name, reg_email, reg_pw)
+                if not ok:
+                    st.error(err)
+                elif reg_pw != reg_pw2:
+                    st.error("Passwords do not match.")
+                elif get_user_by_email(normalize_email(reg_email)):
+                    st.error("An account with this email address already exists.")
+                else:
+                    created = create_user(
+                        name=name.strip(),
+                        email=normalize_email(reg_email),
+                        password_hash=hash_password(reg_pw),
+                    )
+                    new_token = issue_user_session(created["id"])
+                    st.session_state["rw_session_token"] = new_token
+                    st.query_params["token"] = new_token
+                    st.rerun()
+    return None
+
+
+def render_user_profile_sidebar(user: Dict) -> None:
+    st.sidebar.markdown("---")
+    st.sidebar.subheader("👤 User Profile")
+    st.sidebar.markdown(
+        f"**Name:** {user['name']}  \n"
+        f"**Email:** {user['email']}  \n"
+        f"**Total Potholes Detected:** `{user.get('total_potholes_detected', 0)}`  \n"
+        f"**Joined:** {user.get('created_at', '-')[:10]}"
+    )
+    if st.sidebar.button("🚪 Logout", use_container_width=True):
+        revoke_user_session(st.session_state.get("rw_session_token"))
+        st.session_state.pop("rw_session_token", None)
+        if "token" in st.query_params:
+            del st.query_params["token"]
+        st.rerun()
+
+
+def render_my_history_tab(user: Dict) -> None:
+    st.subheader("📜 My Private Detection History")
+    f1, f2, f3 = st.columns([2, 1, 1])
+    search_q = f1.text_input("Search by road, ward, or severity", key="hist_search")
+    date_from = f2.text_input("From Date (YYYY-MM-DD)", key="hist_from")
+    date_to = f3.text_input("To Date (YYYY-MM-DD)", key="hist_to")
+
+    records = list_user_detections(
+        user_id=user["id"],
+        search=search_q or None,
+        date_from=date_from or None,
+        date_to=date_to or None,
+    )
+    st.caption(f"Showing **{len(records)}** detection record(s) for `{user['email']}`.")
+    if not records:
+        st.info("No detection history found yet. Run an inspection in Tab 1 to automatically save detected potholes here.")
+        return
+
+    for rec in records:
+        with st.expander(
+            f"#{rec['id']} | {rec['created_at']} | {rec['location_text']} | "
+            f"{rec['pothole_count']} pothole(s) ({rec['overall_severity']})"
+        ):
+            c_img, c_info = st.columns([1.2, 2])
+            with c_img:
+                img_path = get_user_detection_image_path(rec["id"], user["id"])
+                if img_path and img_path.exists():
+                    st.image(str(img_path), use_container_width=True)
+                else:
+                    st.caption("No preview image stored.")
+            with c_info:
+                gps_str = (
+                    f"{rec['latitude']:.5f}, {rec['longitude']:.5f}"
+                    if rec.get("latitude") is not None and rec.get("longitude") is not None
+                    else "Not available"
+                )
+                st.markdown(
+                    f"- **Detection ID:** `{rec['id']}`\n"
+                    f"- **Date & Time:** `{rec['created_at']}`\n"
+                    f"- **Location:** {rec['location_text']}\n"
+                    f"- **GPS:** `{gps_str}`\n"
+                    f"- **Max Confidence:** `{rec['max_confidence'] * 100:.1f}%`\n"
+                    f"- **Priority Score:** `{rec['priority_score']} / 100`"
+                )
+                if st.button(f"🗑️ Delete Detection #{rec['id']}", key=f"del_hist_{rec['id']}"):
+                    delete_user_detection(rec["id"], user["id"])
+                    st.success(f"Deleted detection #{rec['id']}")
+                    st.rerun()
+
+
 def main():
     inject_evadus_theme()
     render_evadus_hero()
+
+    auth_user = render_auth_gate()
+    if not auth_user:
+        return
 
     (
         conf_thresh,
@@ -405,6 +568,7 @@ def main():
         auto_save_db,
         auto_submit_gov,
     ) = render_sidebar()
+    render_user_profile_sidebar(auth_user)
 
     tabs = st.tabs(
         [
@@ -414,6 +578,7 @@ def main():
             "[ 04_CITY_MAP_HISTORY ]",
             "[ 05_MODEL_BENCHMARKS ]",
             "[ 06_MOCK_GOV_PORTAL ]",
+            "[ 07_MY_HISTORY ]",
         ]
     )
 
@@ -465,6 +630,7 @@ def main():
                     auto_save_db=auto_save_db,
                     auto_submit_gov=auto_submit_gov,
                     gps_coords=gps,
+                    user_id=auth_user["id"],
                 )
         else:
             if run_demo:
@@ -484,6 +650,7 @@ def main():
                     auto_save_db=auto_save_db,
                     auto_submit_gov=auto_submit_gov,
                     gps_coords={"latitude": float(manual_lat), "longitude": float(manual_lon)},
+                    user_id=auth_user["id"],
                 )
             else:
                 st.info(
@@ -809,6 +976,9 @@ def main():
                         )
                     else:
                         st.caption("PDF file not found on local disk.")
+
+    with tabs[6]:
+        render_my_history_tab(auth_user)
 
 
 if __name__ == "__main__":
